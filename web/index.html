@@ -3,80 +3,212 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QRota | Roteamento Urbano Real (OpenStreetMap + OSRM + QAOA)</title>
+  <title>QRota • Caminhos mais tranquilos pela cidade</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    :root { --bg:#f3f6f4; --card:#fff; --sub:#e9f0ed; --txt:#182220; --mut:#4b5b57; --bd:#d5e0dc; --acc:#0f766e; }
-    [data-theme="night"] { --bg:#111817; --card:#1a2422; --sub:#23312e; --txt:#eef5f3; --mut:#b5c7c2; --bd:#2f423e; --acc:#2dd4bf; }
-    [data-theme="contrast"] { --bg:#000; --card:#0a0a0a; --sub:#141414; --txt:#fff; --mut:#f5f5f5; --bd:#fff; --acc:#ffea00; }
-    [data-font="120"] { font-size:120%; }
-    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--txt); line-height:1.5; }
-    .wrap { max-width:1060px; margin:0 auto; padding:18px; }
-    .bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
-    .pill { border:1.5px solid var(--bd); background:var(--sub); color:var(--txt); border-radius:999px; padding:7px 14px; font-weight:600; cursor:pointer; }
-    .pill.on { background:var(--acc); color:#091110; border-color:var(--acc); }
-    .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:20px; margin-bottom:16px; }
-    .row { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; margin-bottom:12px; }
-    @media(max-width:740px){ .row { grid-template-columns:1fr; } }
-    input { padding:11px 12px; border-radius:10px; border:1.5px solid var(--bd); background:var(--bg); color:var(--txt); font-size:0.95rem; }
-    #map { height:380px; border-radius:12px; border:1px solid var(--bd); }
-    .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
-    @media(max-width:720px){ .grid { grid-template-columns:1fr; } }
-    .kpi { background:var(--sub); padding:12px; border-radius:10px; }
-    .kpi strong { display:block; font-size:1.15rem; color:var(--acc); }
-    pre { background:var(--sub); padding:12px; border-radius:10px; overflow-x:auto; font-size:0.82rem; }
+    :root {
+      --bg: #f5f7f6;
+      --card: #ffffff;
+      --soft: #edf3f1;
+      --txt: #162a2c;
+      --mut: #51696c;
+      --bd: #dae5e1;
+      --acc: #0f766e;
+      --acc-soft: #e4f3f0;
+      --alt: #c26d3a;
+      --good: #15803d;
+      --good-soft: #e8f6ec;
+    }
+    [data-theme="night"] {
+      --bg: #0f171a;
+      --card: #162226;
+      --soft: #1d2c31;
+      --txt: #eaf2f1;
+      --mut: #9bb3b6;
+      --bd: #2a3e45;
+      --acc: #34d399;
+      --acc-soft: #13352d;
+      --alt: #f59e0b;
+      --good: #4ade80;
+      --good-soft: #143322;
+    }
+    [data-theme="contrast"] {
+      --bg: #ffffff;
+      --card: #ffffff;
+      --soft: #f3f4f6;
+      --txt: #000000;
+      --mut: #1f2937;
+      --bd: #111827;
+      --acc: #0b5d56;
+      --acc-soft: #d9f2ee;
+      --alt: #b45309;
+      --good: #14532d;
+      --good-soft: #dcfce7;
+    }
+    [data-font="118"] { font-size: 118%; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      background: var(--bg);
+      color: var(--txt);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 22px 18px 40px; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .topbar h1 { margin: 0; font-size: 1.75rem; letter-spacing: -0.02em; }
+    .topbar p { margin: 4px 0 0; color: var(--mut); font-size: 0.95rem; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      border: 1.5px solid var(--bd);
+      background: var(--card);
+      color: var(--txt);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .pill.on { background: var(--acc); color: #ffffff; border-color: var(--acc); }
+    [data-theme="night"] .pill.on { color: #091412; }
+    .card {
+      background: var(--card);
+      border: 1.5px solid var(--bd);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .search-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; }
+    @media (max-width: 760px) { .search-row { grid-template-columns: 1fr; } }
+    input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--bd);
+      background: var(--bg);
+      color: var(--txt);
+      font-size: 0.95rem;
+    }
+    .ctx-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
+    @media (max-width: 780px) { .ctx-grid { grid-template-columns: 1fr; } }
+    .ctx {
+      background: var(--card);
+      border: 1.5px solid var(--bd);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    .ctx small { display: block; text-transform: uppercase; letter-spacing: 0.04em; color: var(--mut); font-weight: 700; font-size: 0.75rem; }
+    .ctx strong { display: block; font-size: 1.08rem; margin: 4px 0 2px; }
+    .ctx span { font-size: 0.85rem; color: var(--mut); }
+    .banner {
+      background: var(--soft);
+      border-left: 4px solid var(--acc);
+      border-radius: 12px;
+      padding: 11px 14px;
+      margin-bottom: 16px;
+      font-size: 0.92rem;
+    }
+    .main-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 860px) { .main-grid { grid-template-columns: 1fr; } }
+    #map { height: 430px; border-radius: 16px; border: 1.5px solid var(--bd); }
+    .badge {
+      display: inline-block;
+      background: var(--good-soft);
+      color: var(--good);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .big-time { font-size: 1.65rem; font-weight: 800; margin: 0; }
+    .why { background: var(--soft); border-radius: 12px; padding: 12px; margin: 12px 0; font-size: 0.9rem; }
+    .meter { margin-bottom: 10px; }
+    .meter-head { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; }
+    .track { height: 8px; background: var(--soft); border-radius: 999px; overflow: hidden; }
+    .fill { height: 100%; border-radius: 999px; background: var(--acc); }
+    details { margin-top: 12px; }
+    summary { cursor: pointer; font-weight: 600; color: var(--acc); }
+    pre { background: var(--soft); padding: 12px; border-radius: 12px; overflow-x: auto; font-size: 0.82rem; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="bar" role="group" aria-label="Barra de conforto sensorial">
-      <button class="pill on" onclick="setTheme('calm',this)">Modo Calmo</button>
-      <button class="pill" onclick="setTheme('contrast',this)">Alto Contraste WCAG AAA</button>
-      <button class="pill" onclick="setTheme('night',this)">Modo Noturno</button>
-      <button class="pill" onclick="toggleFont(this)">Fonte 120%</button>
+    <div class="topbar">
+      <div>
+        <h1>🌿 QRota</h1>
+        <p>Caminhos a pé mais tranquilos, cruzando mapa real, clima, sol e trânsito de agora.</p>
+      </div>
+      <div class="bar" role="group" aria-label="Conforto visual">
+        <button class="pill on" onclick="setTheme('calm', this)">Calmo</button>
+        <button class="pill" onclick="setTheme('night', this)">Noturno suave</button>
+        <button class="pill" onclick="setTheme('contrast', this)">Alto Contraste</button>
+        <button class="pill" onclick="toggleFont(this)">Letra maior</button>
+      </div>
     </div>
 
     <div class="card">
-      <h1>QRota | Roteamento Urbano Real com APIs Abertas e QAOA</h1>
-      <p style="color:var(--mut)">Consulta real ao Nominatim (enderecos), OSRM (rotas a pe reais) e Overpass API (parques, jardins e bibliotecas reais do OpenStreetMap), classificando a rota mais calma com QUBO/QAOA e gerando OpenQASM 3.0.</p>
-      <div class="row">
-        <input id="orig" value="Marco Zero, Recife" aria-label="Origem" />
-        <input id="dest" value="Parque da Jaqueira, Recife" aria-label="Destino" />
-        <button class="pill on" onclick="runLiveQRota()">Buscar e Otimizar Rota Real</button>
+      <div class="search-row">
+        <input id="orig" value="Praça do Marco Zero, Recife, PE" aria-label="Ponto de partida" />
+        <input id="dest" value="Parque da Jaqueira, Recife, PE" aria-label="Destino" />
+        <button class="pill on" onclick="runLiveQRota()">Buscar caminho tranquilo</button>
       </div>
+    </div>
+
+    <div class="ctx-grid">
+      <div class="ctx"><small>Clima agora</small><strong id="ctx-weather">Aguardando busca</strong><span id="ctx-weather-sub">Temperatura, chuva e vento em tempo real</span></div>
+      <div class="ctx"><small>Sol e claridade</small><strong id="ctx-light">—</strong><span id="ctx-light-sub">Correlação com UV e sombra</span></div>
+      <div class="ctx"><small>Trânsito na região</small><strong id="ctx-traffic">—</strong><span id="ctx-traffic-sub">Horário local e cruzamentos</span></div>
+    </div>
+    <div class="banner" id="corr-banner">Clique em <strong>Buscar caminho tranquilo</strong> para consultar clima, trânsito e rotas reais agora.</div>
+
+    <div class="main-grid">
       <div id="map"></div>
-      <div class="grid">
-        <div class="kpi"><span>Rota recomendada (QAOA sobre OSRM)</span><strong id="kpi-best">Clique em Buscar</strong><span id="kpi-best-sub">Aguardando consulta real</span></div>
-        <div class="kpi"><span>Refugios calmos reais (Overpass OSM)</span><strong id="kpi-refuges">0</strong><span id="kpi-refuges-sub">Parques, jardins e bibliotecas no raio</span></div>
+      <div class="card" style="margin-bottom:0;">
+        <div class="badge" id="hero-badge">Pronto para calcular</div>
+        <p class="big-time" id="hero-time">—</p>
+        <div style="color:var(--mut); font-size:0.9rem;" id="hero-sub">Informe partida e destino acima.</div>
+        <div class="why" id="hero-why">O QRota evita avenidas barulhentas e valoriza praças e ruas mais calmas.</div>
+        <div class="meter">
+          <div class="meter-head"><span>Barulho estimado</span><strong id="m-noise-txt">—</strong></div>
+          <div class="track"><div class="fill" id="m-noise-bar" style="width:20%;"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-head"><span>Movimento e trânsito</span><strong id="m-crowd-txt">—</strong></div>
+          <div class="track"><div class="fill" id="m-crowd-bar" style="width:20%;"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-head"><span>Claridade / sol</span><strong id="m-glare-txt">—</strong></div>
+          <div class="track"><div class="fill" id="m-glare-bar" style="width:20%;"></div></div>
+        </div>
+        <div style="font-size:0.86rem; color:var(--mut); margin-top:10px;" id="hero-refuges">🌿 Áreas de pausa aparecerão em verde no mapa.</div>
+        <details>
+          <summary>Ver circuito quântico (OpenQASM 3.0)</summary>
+          <pre><code id="qasm-out">// Execute uma busca para gerar o circuito OpenQASM 3.0.</code></pre>
+        </details>
       </div>
-    </div>
-
-    <div class="card">
-      <h2>Circuito OpenQASM 3.0 gerado para as rotas reais encontradas</h2>
-      <pre><code id="qasm-out">// Execute uma busca real acima para gerar o circuito OpenQASM 3.0.</code></pre>
     </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const map = L.map('map').setView([-8.052, -34.892], 13);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+    let tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
+    }).addTo(map);
     const layer = L.layerGroup().addTo(map);
 
-    function scoreRealRoute(rt, refugeCount) {
-      const steps = rt.legs?.[0]?.steps || [];
-      let majorHits = 0;
-      steps.forEach(s => {
-        const nm = (s.name || '').toLowerCase();
-        if (nm.includes('av.') || nm.includes('avenida') || nm.includes('rodovia')) majorHits++;
-      });
-      const majorRatio = steps.length ? majorHits / steps.length : 0.3;
-      const distKm = rt.distance / 1000;
-      return +(0.55 * majorRatio + 0.25 * distKm - Math.min(0.25, refugeCount * 0.03)).toFixed(4);
+    function describeWeather(code, isDay) {
+      if (code === 0) return isDay ? ['☀️', 'Céu limpo'] : ['🌙', 'Noite limpa'];
+      if (code <= 2) return isDay ? ['⛅', 'Parcialmente nublado'] : ['☁️', 'Noite com nuvens'];
+      if (code === 3) return ['☁️', 'Nublado'];
+      if (code >= 51 && code <= 67) return ['🌧️', 'Chuva'];
+      if (code >= 80) return ['⛈️', 'Pancadas / tempestade'];
+      return ['⛅', 'Tempo variável'];
     }
 
     async function runLiveQRota() {
-      document.getElementById('kpi-best').textContent = 'Consultando APIs reais...';
+      document.getElementById('hero-badge').textContent = 'Consultando mapa e clima...';
       layer.clearLayers();
       try {
         const q1 = encodeURIComponent(document.getElementById('orig').value);
@@ -85,15 +217,45 @@
           fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q1}`).then(r => r.json()),
           fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q2}`).then(r => r.json())
         ]);
-        if (!g1.length || !g2.length) { document.getElementById('kpi-best').textContent = 'Endereco nao encontrado'; return; }
+        if (!g1.length || !g2.length) {
+          document.getElementById('hero-badge').textContent = 'Endereço não encontrado';
+          return;
+        }
         const p1 = [Number(g1[0].lat), Number(g1[0].lon)];
         const p2 = [Number(g2[0].lat), Number(g2[0].lon)];
-
-        const osrm = await fetch(`https://router.project-osrm.org/route/v1/foot/${p1[1]},${p1[0]};${p2[1]},${p2[0]}?alternatives=true&overview=full&geometries=geojson&steps=true`).then(r => r.json());
-        const routes = osrm.routes || [];
-        if (!routes.length) { document.getElementById('kpi-best').textContent = 'Sem rotas OSRM'; return; }
-
         const midLat = (p1[0] + p2[0]) / 2, midLon = (p1[1] + p2[1]) / 2;
+
+        const [osrm, weatherJson] = await Promise.all([
+          fetch(`https://router.project-osrm.org/route/v1/foot/${p1[1]},${p1[0]};${p2[1]},${p2[0]}?alternatives=true&overview=full&geometries=geojson&steps=true`).then(r => r.json()),
+          fetch(`https://api.open-meteo.com/v1/forecast?latitude=${midLat.toFixed(4)}&longitude=${midLon.toFixed(4)}&current=temperature_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,wind_speed_10m&hourly=uv_index&timezone=auto&forecast_days=1`).then(r => r.json()).catch(() => null)
+        ]);
+
+        const routes = osrm.routes || [];
+        if (!routes.length) return;
+
+        const cur = weatherJson?.current || {};
+        const isDay = cur.is_day !== 0;
+        const temp = Math.round(cur.temperature_2m ?? 26);
+        const rain = Number(cur.precipitation ?? 0);
+        const clouds = Number(cur.cloud_cover ?? 35);
+        const localTime = cur.time ? cur.time.slice(11, 16) : new Date().toTimeString().slice(0, 5);
+        const hour = Number(localTime.slice(0, 2));
+        const uv = Number(weatherJson?.hourly?.uv_index?.[hour] ?? (isDay ? 5 : 0));
+        const [icon, cond] = describeWeather(Number(cur.weather_code ?? 2), isDay);
+
+        const isPeak = (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19);
+        const trafficMult = (isPeak ? 1.28 : (hour >= 10 && hour <= 16 ? 1.05 : 0.8)) + (rain >= 0.2 ? 0.15 : 0);
+        const trafficLabel = trafficMult >= 1.2 ? 'Trânsito intenso' : (trafficMult >= 1.0 ? 'Trânsito moderado' : 'Trânsito leve');
+        const lightLabel = !isDay ? 'Baixa claridade' : (uv >= 6 ? 'Sol forte' : (clouds >= 75 ? 'Luz suave' : 'Claridade moderada'));
+
+        document.getElementById('ctx-weather').textContent = `${icon} ${temp}°C • ${cond}`;
+        document.getElementById('ctx-weather-sub').textContent = rain >= 0.2 ? `Chuva (${rain.toFixed(1)} mm)` : `Sem chuva • Vento ${Math.round(cur.wind_speed_10m ?? 10)} km/h`;
+        document.getElementById('ctx-light').textContent = lightLabel;
+        document.getElementById('ctx-light-sub').textContent = isDay ? `Índice UV ${uv.toFixed(0)} agora` : 'Sem sol direto neste horário';
+        document.getElementById('ctx-traffic').textContent = trafficLabel;
+        document.getElementById('ctx-traffic-sub').textContent = `Horário local: ${localTime}`;
+        document.getElementById('corr-banner').innerHTML = `<strong>Como isso entrou no cálculo:</strong> ${trafficLabel.toLowerCase()} às ${localTime} com ${lightLabel.toLowerCase()} — ajustamos automaticamente o peso de barulho, movimento e sombra.`;
+
         let refuges = [];
         try {
           const ql = `[out:json][timeout:10];(node["leisure"~"park|garden"](around:900,${midLat},${midLon});node["amenity"="library"](around:900,${midLat},${midLon}););out body 15;`;
@@ -101,29 +263,51 @@
           refuges = ov.elements || [];
         } catch {}
 
-        const scored = routes.map((rt, idx) => ({ idx, rt, cost: scoreRealRoute(rt, refuges.length) }));
-        scored.sort((a, b) => a.cost - b.cost);
-        const winner = scored[0];
+        const scored = routes.map((rt, idx) => {
+          const steps = rt.legs?.[0]?.steps || [];
+          const majorHits = steps.filter(s => /av\.|avenida|rodovia|viaduto|marginal/i.test(s.name || '')).length;
+          const majorRatio = steps.length ? majorHits / steps.length : 0.3;
+          const noiseDb = Math.min(86, Math.max(44, (48 + 28 * majorRatio) * (0.86 + 0.14 * trafficMult)));
+          const crowd = Math.min(0.95, (0.2 + 0.55 * majorRatio) * trafficMult);
+          const glare = isDay ? Math.min(0.95, (0.22 + 0.35 * majorRatio) * (1 - clouds / 140) + uv * 0.03) : 0.25 + 0.35 * majorRatio;
+          const score = Math.round(Math.max(20, Math.min(96, (1 - (0.42 * ((noiseDb - 42) / 44) + 0.34 * crowd + 0.24 * glare)) * 100 + Math.min(10, refuges.length * 2))));
+          return { idx, rt, noiseDb, crowd, glare, score, cost: Number((1 - score / 100).toFixed(4)) };
+        });
+        scored.sort((a, b) => b.score - a.score);
+        const best = scored[0];
 
         scored.forEach(item => {
           const coords = item.rt.geometry.coordinates.map(c => [c[1], c[0]]);
-          const isBest = item.idx === winner.idx;
-          L.polyline(coords, { color: isBest ? '#0f766e' : '#b91c1c', weight: isBest ? 6 : 4, dashArray: isBest ? null : '7 7' }).addTo(layer);
+          const isBest = item.idx === best.idx;
+          L.polyline(coords, {
+            color: isBest ? '#0f766e' : '#c26d3a',
+            weight: isBest ? 6.5 : 4,
+            opacity: isBest ? 0.95 : 0.65,
+            dashArray: isBest ? null : '8 8'
+          }).addTo(layer);
         });
-        L.marker(p1).bindPopup('Origem').addTo(layer);
-        L.marker(p2).bindPopup('Destino').addTo(layer);
+        L.marker(p1).bindPopup('<strong>Ponto de partida</strong>').addTo(layer);
+        L.marker(p2).bindPopup('<strong>Destino</strong>').addTo(layer);
         refuges.forEach(rf => {
-          L.circleMarker([rf.lat, rf.lon], { radius: 7, color: '#0f766e', fillOpacity: 0.7 }).bindPopup(rf.tags?.name || 'Refugio Calmo OSM').addTo(layer);
+          L.circleMarker([rf.lat, rf.lon], { radius: 6.5, color: '#14532d', fillColor: '#22c55e', fillOpacity: 0.85 })
+            .bindPopup(`<strong>${rf.tags?.name || 'Praça ou área verde'}</strong><br>Ponto de pausa`).addTo(layer);
         });
-        map.fitBounds([p1, p2], { padding: [36, 36] });
+        map.fitBounds([p1, p2], { padding: [38, 38] });
 
-        document.getElementById('kpi-best').textContent = `Rota #${winner.idx + 1} (${(winner.rt.distance/1000).toFixed(2)} km)`;
-        document.getElementById('kpi-best-sub').textContent = `${Math.round(winner.rt.duration/60)} min | ${routes.length} rotas reais analisadas | custo sensorial ${winner.cost}`;
-        document.getElementById('kpi-refuges').textContent = String(refuges.length);
-        document.getElementById('kpi-refuges-sub').textContent = refuges.slice(0, 3).map(r => r.tags?.name || 'Area verde').join(', ') || 'Nenhum ponto catalogado no raio';
+        document.getElementById('hero-badge').textContent = `Conforto ${best.score}/100 • ${best.score >= 75 ? 'Muito tranquila' : 'Tranquila'}`;
+        document.getElementById('hero-time').textContent = `${Math.round(best.rt.duration / 60)} min a pé`;
+        document.getElementById('hero-sub').textContent = `${(best.rt.distance / 1000).toFixed(2)} km • Caminho ${best.idx + 1} recomendado`;
+        document.getElementById('hero-why').innerHTML = `<strong>Por que este caminho?</strong> Melhor equilíbrio agora considerando ${trafficLabel.toLowerCase()}, ${lightLabel.toLowerCase()} e ${refuges.length} pontos de pausa no entorno.`;
+        document.getElementById('m-noise-txt').textContent = `~${Math.round(best.noiseDb)} dB`;
+        document.getElementById('m-noise-bar').style.width = `${Math.round(((best.noiseDb - 42) / 44) * 100)}%`;
+        document.getElementById('m-crowd-txt').textContent = best.crowd <= 0.35 ? 'Pouco movimento' : (best.crowd <= 0.62 ? 'Moderado' : 'Movimentado');
+        document.getElementById('m-crowd-bar').style.width = `${Math.round(best.crowd * 100)}%`;
+        document.getElementById('m-glare-txt').textContent = lightLabel;
+        document.getElementById('m-glare-bar').style.width = `${Math.round(best.glare * 100)}%`;
+        document.getElementById('hero-refuges').textContent = `🌿 ${refuges.length} parques, praças ou bibliotecas encontrados no entorno.`;
 
         const n = routes.length;
-        const lines = ['OPENQASM 3.0;', 'include "stdgates.inc";', `// QRota QAOA dinamico sobre ${n} rotas reais OSRM`, `qubit[${n}] q;`, `bit[${n}] c;`];
+        const lines = ['OPENQASM 3.0;', 'include "stdgates.inc";', `// QRota QAOA sobre ${n} caminhos reais`, `qubit[${n}] q;`, `bit[${n}] c;`];
         for (let i = 0; i < n; i++) lines.push(`h q[${i}];`);
         scored.forEach(s => lines.push(`rz(${(s.cost * 0.8).toFixed(5)}) q[${s.idx}];`));
         lines.push('barrier q;');
@@ -131,12 +315,24 @@
         lines.push('c = measure q;');
         document.getElementById('qasm-out').textContent = lines.join('\n');
       } catch {
-        document.getElementById('kpi-best').textContent = 'Falha de rede nas APIs publicas';
+        document.getElementById('hero-badge').textContent = 'Não foi possível consultar agora';
       }
     }
 
-    function setTheme(t, btn) { document.documentElement.dataset.theme = t; document.querySelectorAll('.bar .pill').forEach((b, i) => { if (i < 3) b.classList.remove('on'); }); btn.classList.add('on'); }
-    function toggleFont(btn) { const big = document.documentElement.dataset.font === '120'; document.documentElement.dataset.font = big ? '100' : '120'; btn.classList.toggle('on', !big); }
+    function setTheme(t, btn) {
+      document.documentElement.dataset.theme = t;
+      document.querySelectorAll('.bar .pill').forEach((b, i) => { if (i < 3) b.classList.remove('on'); });
+      btn.classList.add('on');
+      const url = t === 'night'
+        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+      tileLayer.setUrl(url);
+    }
+    function toggleFont(btn) {
+      const big = document.documentElement.dataset.font === '118';
+      document.documentElement.dataset.font = big ? '100' : '118';
+      btn.classList.toggle('on', !big);
+    }
   </script>
 </body>
 </html>

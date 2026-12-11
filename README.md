@@ -1,30 +1,42 @@
 # QRota
 
-Motor de roteamento urbano real com protecao sensorial baseado em **IBM Qiskit (QAOA / QUBO)** conectado diretamente a **APIs publicas abertas** (OpenStreetMap, Nominatim, OSRM e Overpass API).
+Roteamento urbano a pé focado em **conforto sensorial e baixa sobrecarga cognitiva**, conectando **mapas reais**, **clima e claridade (UV) em tempo real**, **contexto de trânsito** e **otimização quântica com IBM Qiskit (QAOA / QUBO)**.
 
-## APIs Publicas Integradas (Sem Chave Paga)
-- **Nominatim (OpenStreetMap):** geocodificacao real de enderecos digitados pelo usuario.
-- **OSRM (`router.project-osrm.org`):** calculo real de rotas alternativas a pe com geometria GeoJSON e etapas de ruas.
-- **Overpass API (OpenStreetMap):** localizacao real de parques, jardins e bibliotecas (refugios calmos) ao longo do trajeto.
-- **Leaflet + OpenStreetMap Tiles:** mapa interativo real com comparacao visual entre a rota mais calma (QAOA) e alternativas de maior estimulo.
+## O que o QRota correlaciona em tempo real
+- **Open-Meteo (sem chave paga):** temperatura, sensação térmica, chuva, vento, cobertura de nuvens, índice UV e horário local exato da cidade pesquisada.
+- **OpenStreetMap + Nominatim + OSRM:** geocodificação de endereços e rotas alternativas reais a pé.
+- **Overpass API:** mapeamento real de áreas de pausa (parques, praças, jardins e bibliotecas) e pontos de atenção de trânsito (semáforos e paradas de ônibus) ao longo do corredor.
+- **IBM Qiskit (QAOA / QUBO):** equilibra ruído, movimento/trânsito, claridade/ofuscamento, distância e pontos de descanso em uma decisão transparente, com exportação em **OpenQASM 3.0**.
 
-## Estrutura do Repositorio
+## Experiência pensada para baixa sobrecarga (UI/UX acessível)
+- Linguagem simples e direta em português (sem jargão técnico na tela principal).
+- Perfis rápidos em 1 clique (*Equilibrado*, *Mais silêncio*, *Menos multidão*, *Menos sol e luz*, *Chegar mais rápido*).
+- Três modos de conforto visual (*Calmo*, *Noturno suave* e *Alto Contraste WCAG AAA*), opção de **letra maior** e **Modo Foco** para reduzir estímulos no mapa.
+
+## Estrutura do Repositório
 
 ```text
+streamlit_app.py         # Interface principal acessível (Streamlit + Leaflet CartoDB)
 src/
-  live_map_client.py # Cliente Python conectado a Nominatim, OSRM e Overpass
-  graph_qubo.py      # Grafo urbano sensorial e matriz QUBO
-  qaoa_router.py     # Motor QAOA com IBM Qiskit 1.x e exportacao OpenQASM 3.0
+  realtime_context.py    # Correlação em tempo real: Open-Meteo, UV, trânsito e explicações
+  graph_qubo.py          # Grafo urbano sensorial e matriz QUBO
+  qaoa_router.py         # Motor QAOA com IBM Qiskit e exportação OpenQASM 3.0
+  live_map_client.py     # Cliente Python para Nominatim, OSRM e Overpass
 web/
-  index.html         # Mapa Leaflet real conectado as APIs publicas + OpenQASM 3.0 dinamico
+  index.html             # Versão web leve com mapa interativo e Open-Meteo
 tests/
-  test_qrota.py      # Testes automatizados do motor QAOA/QUBO
+  test_qrota.py          # Testes unitários do motor QAOA e da correlação em tempo real
 ```
 
 ## Como Executar
 
 ```bash
-python3 -m unittest discover -s tests -v
+pip install -r requirements.txt
+streamlit run streamlit_app.py
 ```
 
-Para usar o mapa real no navegador, abra `web/index.html` diretamente (sem login e sem servidor obrigatorio).
+Para rodar os testes automatizados:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
