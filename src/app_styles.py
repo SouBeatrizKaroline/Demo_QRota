@@ -1,0 +1,816 @@
+"""Folha de estilos editorial acessível (WCAG AAA) do QRota."""
+
+from __future__ import annotations
+
+from typing import Any, Dict
+
+
+def build_app_css(
+    palette: Dict[str, Any],
+    font_px: str,
+    root_html_px: str,
+    focus_mode: bool,
+    breath_anim: str,
+) -> str:
+    return f"""
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap');
+
+      #MainMenu, footer, [data-testid="stToolbar"] {{ visibility: hidden; }}
+      header[data-testid="stHeader"] {{ background: transparent; }}
+
+      html {{
+        font-size: {root_html_px} !important;
+      }}
+      .stApp {{
+        background-color: {"#F3F2EE" if (focus_mode and not palette["is_dark"]) else palette["bg"]};
+        background-image: {"none" if focus_mode else palette["bg_grad"]};
+        color: {palette["text"]};
+        font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: {font_px};
+      }}
+      {"*, *::before, *::after { box-shadow: none !important; animation: none !important; transition: none !important; }" if focus_mode else ""}
+      h1, h2, h3, h4, .qr-brand-title, .qr-hero-time, .qr-side-title, .qr-topnav-title {{
+        font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }}
+
+      section[data-testid="stSidebar"] {{
+        background-color: {palette["sidebar_bg"]};
+        border-right: 1px solid {palette["border"]};
+      }}
+      section[data-testid="stSidebar"] > div {{
+        padding-top: 1.2rem;
+      }}
+      section[data-testid="stSidebar"] * {{
+        color: {palette["text"]};
+      }}
+      .qr-side-brand {{
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        padding: 0.25rem 0.1rem 0.85rem 0.1rem;
+        margin-bottom: 0.55rem;
+        border-bottom: 1px solid {palette["border"]};
+      }}
+      .qr-side-logo {{
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }}
+      .qr-side-title {{
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: {palette["text"]};
+        line-height: 1.1;
+      }}
+      .qr-side-sub {{
+        font-size: 0.78rem;
+        color: {palette["muted"]};
+        margin-top: 0.12rem;
+      }}
+      .qr-side-step {{
+        font-size: 0.76rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: {palette["text"]};
+        margin: 1rem 0 0.45rem 0;
+      }}
+
+      /* Top Navigation Bar (estilo Web App / PWA) */
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) {{
+        background: {palette["surface"]} !important;
+        border: 1.5px solid {palette["border"]} !important;
+        border-radius: 20px !important;
+        padding: 0.55rem 0.9rem !important;
+        margin-bottom: 0.95rem !important;
+        box-shadow: {palette["shadow_sm"]} !important;
+      }}
+      .qr-topnav-brand {{
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding-top: 0.1rem;
+      }}
+      .qr-topnav-title {{
+        font-size: 1.32rem;
+        font-weight: 800;
+        color: {palette["text"]};
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+      }}
+      .qr-topnav-sub {{
+        font-size: 0.75rem;
+        color: {palette["muted"]};
+        line-height: 1.2;
+      }}
+
+      /* Cartões de planejamento ("Para onde vamos agora?") */
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) {{
+        background: {palette["surface"]} !important;
+        border: 1.5px solid {palette["border"]} !important;
+        border-radius: 22px !important;
+        padding: 1.05rem 1.15rem 1.1rem 1.15rem !important;
+        margin-bottom: 0.9rem !important;
+        box-shadow: {palette["shadow"]} !important;
+      }}
+      .qr-plan-heading {{
+        font-family: "Lexend", sans-serif;
+        font-size: 1.16rem;
+        font-weight: 800;
+        color: {palette["text"]};
+        margin: 0 0 0.65rem 0;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+      }}
+
+      /* Cartão de Modo Caminhada */
+      .qr-walk-banner {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-left: 6px solid {palette["accent"]};
+        border-radius: 22px;
+        padding: 1rem 1.25rem;
+        margin-bottom: 0.85rem;
+        box-shadow: {palette["shadow"]};
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }}
+      .qr-walk-arrow {{
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: {palette["accent_soft"]};
+        color: {palette["accent"]};
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.55rem;
+        font-weight: 800;
+        flex-shrink: 0;
+      }}
+      .qr-walk-main {{
+        font-size: 1.22rem;
+        font-weight: 800;
+        color: {palette["text"]};
+        line-height: 1.2;
+      }}
+      .qr-walk-sub {{
+        font-size: 0.9rem;
+        color: {palette["muted"]};
+        margin-top: 0.18rem;
+      }}
+      .qr-walk-footer {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 22px;
+        padding: 1rem 1.2rem;
+        margin-top: 0.75rem;
+        margin-bottom: 0.65rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-walk-progress-dots {{
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 0.6rem;
+      }}
+      .qr-walk-seg {{
+        flex: 1;
+        height: 9px;
+        border-radius: 999px;
+      }}
+
+      /* Radio cards da sidebar */
+      div[data-testid="stSidebar"] div[role="radiogroup"] {{
+        gap: 0.35rem;
+      }}
+      div[data-testid="stSidebar"] div[role="radiogroup"] label {{
+        background: {palette["surface"]};
+        border: 1px solid {palette["border"]};
+        border-radius: 14px;
+        padding: 0.45rem 0.7rem;
+        margin-bottom: 0.25rem;
+      }}
+      div[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {{
+        background: {palette["accent_soft"]};
+        border-color: {palette["accent"]};
+        font-weight: 700;
+      }}
+
+      /* Inputs & Selects */
+      .stTextInput > div > div > input,
+      .stSelectbox > div > div {{
+        background-color: {palette["bg"]} !important;
+        color: {palette["text"]} !important;
+        border: 1.5px solid {palette["border"]} !important;
+        border-radius: 14px !important;
+        font-family: "Lexend", sans-serif !important;
+      }}
+      .stTextInput > div > div > input:focus {{
+        border-color: {palette["accent"]} !important;
+        box-shadow: 0 0 0 3px {palette["accent_soft"]} !important;
+      }}
+
+      /* Botões com visual Web / PWA */
+      .stButton > button {{
+        border-radius: 14px !important;
+        font-family: "Lexend", sans-serif !important;
+        font-weight: 600 !important;
+        min-height: 2.55rem;
+        border: 1.5px solid {palette["border"]} !important;
+        background-color: {palette["surface"]} !important;
+        color: {palette["text"]} !important;
+        transition: all 0.16s ease;
+      }}
+      .stButton > button:hover {{
+        border-color: {palette["accent"]} !important;
+        background-color: {palette["accent_soft"]} !important;
+      }}
+      .stButton > button[kind="primary"] {{
+        background: {palette["accent"]} !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        box-shadow: 0 6px 18px rgba(26, 94, 78, 0.22);
+      }}
+      .stButton > button[kind="primary"]:hover {{
+        filter: brightness(1.06);
+      }}
+
+      /* Abas limpas com sublinhado Verde Floresta */
+      .stTabs [data-baseweb="tab-list"] {{
+        gap: 1.2rem;
+        background: transparent;
+        padding: 0 0.15rem;
+        border-radius: 0;
+        border: none;
+        border-bottom: 1.5px solid {palette["border"]};
+      }}
+      .stTabs [data-baseweb="tab"] {{
+        border-radius: 0;
+        padding: 0.55rem 0.25rem;
+        font-family: "Lexend", sans-serif;
+        font-weight: 600;
+        color: {palette["muted"]};
+        background: transparent;
+        border-bottom: 3px solid transparent;
+      }}
+      .stTabs [aria-selected="true"] {{
+        background: transparent !important;
+        color: {palette["accent"]} !important;
+        border-bottom: 3px solid {palette["accent"]} !important;
+        font-weight: 700 !important;
+      }}
+
+      [data-testid="stMainBlockContainer"], section.main .block-container, .block-container {{
+        padding-top: 1rem !important;
+        padding-bottom: 5.5rem !important;
+        padding-left: 2rem !important;
+        padding-right: 2rem !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 auto !important;
+      }}
+      @keyframes qrFadeSlide {{
+        from {{ opacity: 0; transform: translateY(6px); }}
+        to {{ opacity: 1; transform: translateY(0); }}
+      }}
+      @keyframes qrFillGrow {{
+        from {{ width: 4%; }}
+      }}
+      .qr-hero-card, .qr-step-card, .qr-step-alert, .qr-refuge-card, .qr-caa-card, .qr-how-card, .qr-journey-hero, .qr-badge-card {{
+        animation: {"none" if focus_mode else "qrFadeSlide 0.32s ease-out"};
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      }}
+      .qr-refuge-card:hover, .qr-caa-card:hover, .qr-how-card:hover, .qr-badge-card:hover, .qr-step-card:hover {{
+        transform: {"none" if focus_mode else "translateY(-2px)"};
+        border-color: {palette["accent"]};
+      }}
+      .qr-meter-fill {{
+        animation: {"none" if focus_mode else "qrFillGrow 0.65s ease-out"};
+      }}
+      .stButton > button:active {{
+        transform: scale(0.985);
+      }}
+
+      /* Pílulas de contexto ao vivo acima do mapa */
+      .qr-ctx-pill-row {{
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.45rem;
+        margin-bottom: 0.65rem;
+      }}
+      .qr-ctx-pill {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.36rem 0.78rem;
+        border-radius: 999px;
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        color: {palette["text"]};
+        font-size: 0.8rem;
+        font-weight: 600;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-corr-banner {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-left: 5px solid {palette["accent"]};
+        border-radius: 16px;
+        padding: 0.75rem 1.05rem;
+        margin-bottom: 0.85rem;
+        color: {palette["text"]};
+        font-size: 0.9rem;
+        line-height: 1.48;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+
+      /* Cartão principal de conforto */
+      .qr-hero-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 22px;
+        padding: 1.2rem 1.25rem;
+        margin-bottom: 0.7rem;
+        box-shadow: {palette["shadow"]};
+      }}
+      .qr-hero-top {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.85rem;
+        margin-bottom: 0.85rem;
+      }}
+      .qr-score-pill {{
+        display: inline-block;
+        background: {palette["good_soft"]};
+        color: {palette["good"]};
+        border-radius: 999px;
+        padding: 0.26rem 0.75rem;
+        font-size: 0.78rem;
+        font-weight: 800;
+        margin-bottom: 0.4rem;
+      }}
+      .qr-hero-time {{
+        font-size: 1.62rem;
+        font-weight: 800;
+        color: {palette["text"]};
+        margin: 0;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+      }}
+      .qr-hero-dist {{
+        color: {palette["muted"]};
+        font-size: 0.88rem;
+        margin: 0.22rem 0 0 0;
+        font-weight: 600;
+      }}
+      .qr-why-box {{
+        background: {palette["surface_soft"]};
+        border-radius: 15px;
+        padding: 0.82rem 0.95rem;
+        font-size: 0.88rem;
+        line-height: 1.48;
+        color: {palette["text"]};
+        margin-bottom: 0.95rem;
+      }}
+      .qr-meter {{
+        margin-bottom: 0.72rem;
+      }}
+      .qr-meter-head {{
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.84rem;
+        margin-bottom: 0.28rem;
+        color: {palette["text"]};
+      }}
+      .qr-meter-track {{
+        height: 9px;
+        border-radius: 999px;
+        background: {palette["surface_soft"]};
+        overflow: hidden;
+      }}
+      .qr-meter-fill {{
+        height: 100%;
+        border-radius: 999px;
+      }}
+      .qr-pause-note {{
+        margin-top: 0.85rem;
+        padding-top: 0.72rem;
+        border-top: 1px solid {palette["border"]};
+        font-size: 0.83rem;
+        color: {palette["muted"]};
+        line-height: 1.45;
+      }}
+
+      .qr-timeline-box {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 16px;
+        padding: 0.78rem 0.95rem;
+        margin-top: 0.65rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-timeline-head {{
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.35rem;
+        font-size: 0.82rem;
+        margin-bottom: 0.45rem;
+        color: {palette["text"]};
+      }}
+      .qr-pin-mini {{
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 21px;
+        height: 21px;
+        border-radius: 50%;
+        color: #FFFFFF;
+        font-size: 0.7rem;
+        font-weight: 800;
+        flex-shrink: 0;
+      }}
+      .qr-legend {{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.95rem;
+        background: {palette["surface"]};
+        border: 1px solid {palette["border"]};
+        border-radius: 14px;
+        padding: 0.6rem 0.95rem;
+        margin-top: 0.55rem;
+        font-size: 0.82rem;
+        color: {palette["text"]};
+      }}
+      .qr-dot {{
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-right: 6px;
+        vertical-align: middle;
+      }}
+
+      .qr-step-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-left: 5px solid {palette["accent"]};
+        border-radius: 16px;
+        padding: 0.88rem 1.05rem;
+        margin-bottom: 0.65rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-option-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 18px;
+        padding: 1rem 1.15rem;
+        margin-bottom: 0.55rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-option-card.best {{
+        border-color: {palette["accent"]};
+        box-shadow: {palette["shadow"]};
+      }}
+      .qr-option-head {{
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.4rem;
+      }}
+      .qr-tag {{
+        display: inline-block;
+        padding: 0.24rem 0.72rem;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 800;
+      }}
+      .qr-tag-best {{
+        background: {palette["accent_soft"]};
+        color: {palette["accent"]};
+      }}
+      .qr-tag-alt {{
+        background: {palette["surface_soft"]};
+        color: {palette["muted"]};
+      }}
+      .qr-meta-row {{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.9rem;
+        font-size: 0.86rem;
+        color: {palette["muted"]};
+        margin-top: 0.5rem;
+      }}
+      .qr-refuge-grid {{
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+        gap: 0.8rem;
+      }}
+      .qr-refuge-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 16px;
+        padding: 0.95rem 1.08rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-breath-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 20px;
+        padding: 1.1rem 1.2rem;
+        margin-bottom: 0.8rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      @keyframes breathCircle {{
+        0%, 100% {{ transform: scale(0.86); opacity: 0.72; }}
+        33% {{ transform: scale(1.1); opacity: 1; }}
+        66% {{ transform: scale(1.1); opacity: 0.95; }}
+      }}
+      .qr-breath-orb {{
+        width: 54px;
+        height: 54px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        background: radial-gradient(circle, {palette["accent_soft"]} 0%, {palette["accent"]} 100%);
+        animation: {breath_anim};
+      }}
+      .qr-caa-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["accent"]};
+        border-radius: 18px;
+        padding: 0.95rem 1.1rem;
+        margin-bottom: 0.5rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-caa-spotlight {{
+        background: {palette["accent_soft"]};
+        border: 2.5px solid {palette["accent"]};
+        border-radius: 22px;
+        padding: 1.35rem 1.45rem;
+        margin-bottom: 1rem;
+        text-align: center;
+      }}
+      .qr-journey-hero {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 22px;
+        padding: 1.25rem 1.4rem;
+        margin-bottom: 1rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-ctx-kicker {{
+        font-size: 0.74rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: {palette["muted"]};
+        font-weight: 800;
+        margin-bottom: 0.2rem;
+      }}
+      .qr-live-pill {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.4rem 0.85rem;
+        border-radius: 999px;
+        background: {palette["accent_soft"]};
+        color: {palette["accent"]};
+        font-size: 0.82rem;
+        font-weight: 800;
+      }}
+      .qr-badge-grid {{
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+        gap: 0.8rem;
+        margin-top: 0.7rem;
+      }}
+      .qr-badge-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 18px;
+        padding: 0.95rem 1.08rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-badge-card.unlocked {{
+        border-color: {palette["accent"]};
+        background: {palette["accent_soft"]};
+      }}
+      .qr-badge-card.locked {{
+        opacity: 0.66;
+      }}
+      .qr-how-grid {{
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.9rem;
+        margin-top: 0.6rem;
+      }}
+      @media (max-width: 820px) {{
+        .qr-how-grid {{ grid-template-columns: 1fr; }}
+        .qr-ctx-pill-row {{ justify-content: flex-start; }}
+      }}
+      .qr-how-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 18px;
+        padding: 1.1rem 1.2rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+
+      /* Mascote flutuante Nino (cartão horizontal Apoio / Pausa) */
+      @keyframes ninoFloat {{
+        0%, 100% {{ transform: translateY(0px); }}
+        50% {{ transform: translateY(-4px); }}
+      }}
+      .nino-dock {{
+        position: fixed;
+        right: 16px;
+        bottom: 72px;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+      }}
+      .nino-details {{
+        display: flex;
+        flex-direction: column-reverse;
+        align-items: flex-end;
+      }}
+      .nino-avatar-btn {{
+        list-style: none;
+        cursor: pointer;
+        position: relative;
+        width: 70px;
+        height: 70px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle, {palette["surface"]} 55%, {palette["accent_soft"]} 100%);
+        border: 2px solid {palette["accent"]};
+        box-shadow: 0 10px 28px rgba(26, 94, 78, 0.22);
+        user-select: none;
+        transition: transform 0.2s ease;
+      }}
+      .nino-avatar-btn:hover {{ transform: scale(1.07); }}
+      .nino-avatar-btn::-webkit-details-marker {{ display: none; }}
+      .nino-online-dot {{
+        position: absolute;
+        right: 4px;
+        bottom: 4px;
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        background: #22C55E;
+        border: 2.5px solid #FFFFFF;
+      }}
+      .nino-quick-actions {{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 0.7rem;
+      }}
+      .nino-act-btn {{
+        text-decoration: none !important;
+        font-size: 0.78rem;
+        font-weight: 700;
+        padding: 5px 10px;
+        border-radius: 999px;
+        border: 1.5px solid {palette["border"]};
+        background: {palette["surface_soft"]};
+        color: {palette["text"]} !important;
+        transition: all 0.15s ease;
+      }}
+      .nino-act-btn:hover {{ border-color: {palette["accent"]}; }}
+      .nino-act-btn.primary {{
+        background: {palette["accent"]};
+        border-color: {palette["accent"]};
+        color: #FFFFFF !important;
+      }}
+      .nino-trigger-icon {{
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }}
+      .nino-trigger-copy {{
+        display: flex;
+        flex-direction: column;
+        line-height: 1.2;
+      }}
+      @media (prefers-reduced-motion: reduce) {{
+        .nino-trigger, .qr-breath-orb {{ animation: none !important; }}
+      }}
+      .nino-pill-tag {{
+        font-family: "Lexend", sans-serif;
+        font-weight: 700;
+        font-size: 0.84rem;
+        color: {palette["text"]};
+      }}
+      .nino-pill-sub {{
+        font-family: "Lexend", sans-serif;
+        font-weight: 500;
+        font-size: 0.74rem;
+        color: {palette["muted"]};
+      }}
+      .nino-bubble {{
+        max-width: min(320px, calc(100vw - 36px));
+        background: {palette["surface"]};
+        color: {palette["text"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 20px 20px 6px 20px;
+        padding: 0.95rem 1.05rem;
+        margin-bottom: 10px;
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
+      }}
+      .nino-bubble-title {{
+        font-family: "Lexend", sans-serif;
+        font-weight: 800;
+        font-size: 0.84rem;
+        margin-bottom: 0.32rem;
+      }}
+      .nino-bubble-text {{
+        font-size: 0.88rem;
+        line-height: 1.5;
+        color: {palette["text"]};
+      }}
+      /* Cartões de seleção de rota (Verde Floresta ativo + Névoa Sálvia alternativa) */
+      .qr-route-card-active {{
+        background: {palette["accent"]};
+        color: #FFFFFF;
+        border: 2px solid {palette["accent"]};
+        border-radius: 18px;
+        padding: 0.95rem 1.05rem;
+        margin-bottom: 0.55rem;
+        box-shadow: 0 8px 22px rgba(26, 94, 78, 0.22);
+      }}
+      .qr-route-card-alt {{
+        background: {palette["surface_soft"]};
+        color: {palette["text"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 18px;
+        padding: 0.9rem 1.05rem;
+        margin-bottom: 0.45rem;
+      }}
+      /* Cartão de alerta suave na Previsão Sensorial (Âmbar Caloroso) */
+      .qr-step-alert {{
+        background: {palette["warn_soft"]};
+        border: 1.5px solid {palette["warn"]};
+        border-left: 5px solid {palette["warn"]};
+        border-radius: 16px;
+        padding: 0.9rem 1.05rem;
+        margin-bottom: 0.65rem;
+      }}
+      /* Tela dedicada Modo Pausa — Respire com o Nino (Screen 3) */
+      .qr-pause-stage {{
+        max-width: 560px;
+        margin: 1rem auto 1.2rem auto;
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 28px;
+        padding: 2rem 1.6rem 1.8rem 1.6rem;
+        text-align: center;
+        box-shadow: {palette["shadow"]};
+      }}
+      .qr-pause-ring {{
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 176px;
+        height: 176px;
+        border-radius: 50%;
+        background: radial-gradient(circle, {palette["accent_soft"]} 0%, transparent 72%);
+        animation: {breath_anim};
+        margin: 0.6rem auto 1rem auto;
+      }}
+      .qr-pause-bar-track {{
+        height: 10px;
+        border-radius: 999px;
+        background: {palette["surface_soft"]};
+        overflow: hidden;
+        max-width: 340px;
+        margin: 0.85rem auto 1.25rem auto;
+      }}
+      .qr-pause-bar-fill {{
+        width: 58%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, {palette["accent"]} 0%, {palette.get("eucalyptus", palette["accent_2"])} 100%);
+      }}
+      .nino-bubble-hint {{
+        margin-top: 0.45rem;
+        font-size: 0.73rem;
+        color: {palette["muted"]};
+      }}
+    </style>
+    """

@@ -397,7 +397,7 @@ def build_cloud_mascot_state(
     )
 
 
-def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66, show_aura: bool = False) -> str:
+def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66, show_aura: bool = False, animated: bool = True) -> str:
     """Desenha o SVG da Nuvem Viva adaptando formato, cor sutil, acessórios e detalhes sazonais."""
     # Formatos distintos da nuvem conforme perfil/emoção
     if state.shape == "brisa":
@@ -504,29 +504,56 @@ def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66, show_aura: 
     else:
         detail_svg = '<circle cx="61" cy="20" r="4.5" fill="#F2CF7E" opacity="0.72"/>'
 
+    grad_id = f"ninoCloudGrad_{abs(hash((state.grad_start, state.grad_end, size))) % 100000}"
+    aura_cls = ' class="nino-svg-aura"' if animated else ""
+    body_cls = ' class="nino-svg-body"' if animated else ""
+    face_cls = ' class="nino-svg-face"' if animated else ""
+    acc_cls = ' class="nino-svg-acc"' if animated else ""
+
+    svg_style = (
+        "<style>"
+        ".nino-svg-body{transform-origin:40px 44px;animation:ninoSvgBreath 4.6s ease-in-out infinite;}"
+        ".nino-svg-face{transform-origin:40px 41px;animation:ninoSvgBlink 5.2s ease-in-out infinite;}"
+        ".nino-svg-acc{transform-origin:56px 22px;animation:ninoSvgSway 4.2s ease-in-out infinite;}"
+        ".nino-svg-aura{transform-origin:40px 39px;animation:ninoSvgAura 4.6s ease-in-out infinite;}"
+        "@keyframes ninoSvgBreath{0%,100%{transform:scale(1,1);}50%{transform:scale(1.03,0.985) translateY(-0.8px);}}"
+        "@keyframes ninoSvgBlink{0%,92%,100%{transform:scaleY(1);}96%{transform:scaleY(0.14);}}"
+        "@keyframes ninoSvgSway{0%,100%{transform:rotate(0deg);}50%{transform:rotate(4deg);}}"
+        "@keyframes ninoSvgAura{0%,100%{transform:scale(0.95);opacity:0.55;}50%{transform:scale(1.06);opacity:0.9;}}"
+        "@media (prefers-reduced-motion:reduce){.nino-svg-body,.nino-svg-face,.nino-svg-acc,.nino-svg-aura{animation:none!important;}}"
+        "</style>"
+        if animated
+        else ""
+    )
+
     aura_svg = (
+        f'<g{aura_cls}>'
         '<circle cx="40" cy="39" r="35" fill="none" stroke="#DCE6DD" stroke-width="2.5" opacity="0.75"/>'
         '<circle cx="40" cy="39" r="29" fill="#E8F1EB" opacity="0.55"/>'
+        '</g>'
         if show_aura
         else ""
     )
     return (
         f'<svg viewBox="0 0 80 72" width="{size}" height="{int(size * 0.9)}" role="img" '
         f'aria-label="{html.escape(state.mood_label)}">'
+        f'{svg_style}'
         '<defs>'
-        '<linearGradient id="ninoCloudGrad" x1="0" y1="0" x2="0" y2="1">'
+        f'<linearGradient id="{grad_id}" x1="0" y1="0" x2="0" y2="1">'
         f'<stop offset="0%" stop-color="#FFFFFF"/>'
         f'<stop offset="52%" stop-color="{state.grad_start}"/>'
         f'<stop offset="100%" stop-color="{state.grad_end}"/>'
         '</linearGradient>'
         '</defs>'
         f'{aura_svg}'
+        f'<g{body_cls}>'
         f'{detail_svg}'
-        f'<path d="{body_path}" fill="url(#ninoCloudGrad)" stroke="{state.stroke}" stroke-width="2.2" stroke-linejoin="round"/>'
-        f'<ellipse cx="26.5" cy="44.2" rx="3.5" ry="2.1" fill="{state.cheek}" opacity="0.5"/>'
-        f'<ellipse cx="53.5" cy="44.2" rx="3.5" ry="2.1" fill="{state.cheek}" opacity="0.5"/>'
-        f'{face_svg}'
-        f'{acc_svg}'
+        f'<path d="{body_path}" fill="url(#{grad_id})" stroke="{state.stroke}" stroke-width="2.2" stroke-linejoin="round"/>'
+        f'<ellipse cx="26.5" cy="44.2" rx="3.5" ry="2.1" fill="{state.cheek}" opacity="0.52"/>'
+        f'<ellipse cx="53.5" cy="44.2" rx="3.5" ry="2.1" fill="{state.cheek}" opacity="0.52"/>'
+        f'<g{face_cls}>{face_svg}</g>'
+        f'<g{acc_cls}>{acc_svg}</g>'
+        '</g>'
         '</svg>'
     )
 
