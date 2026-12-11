@@ -45,7 +45,7 @@ def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          border-radius: 14px;
+          border-radius: 999px;
           border: 1.5px solid {palette["accent"]};
           background: {palette["accent_soft"]};
           color: {palette["accent"]};
@@ -327,6 +327,9 @@ def render_leaflet_map(
     walk_progress_ratio: float = 0.0,
     speed_m_per_min: float = 75.0,
     marked_places: Optional[List[Dict[str, Any]]] = None,
+    city_suggestions: Optional[List[Dict[str, Any]]] = None,
+    live_checkins: Optional[Dict[str, Dict[str, Any]]] = None,
+    show_inline_fs: bool = False,
 ) -> str:
     routes_js = []
     for i, r in enumerate(osrm_routes):
@@ -357,6 +360,33 @@ def render_leaflet_map(
         for mp in (marked_places or [])
         if mp.get("lat") is not None and mp.get("lon") is not None
     ]
+
+    checkins_map = live_checkins or {}
+    suggestions_to_draw = [
+        {
+            "id": str(sg.get("id", "")),
+            "name": str(sg.get("name", "")),
+            "kind": str(sg.get("kind", "ajuda")),
+            "reasons": list(sg.get("reasons") or []),
+            "peak_hours": str(sg.get("peak_hours", "")),
+            "tip": str(sg.get("tip", "")),
+            "lat": float(sg["lat"]),
+            "lon": float(sg["lon"]),
+            "live": (checkins_map.get(str(sg.get("id", ""))) or {}).get("summary_line", ""),
+            "live_tone": (checkins_map.get(str(sg.get("id", ""))) or {}).get("status_tone", ""),
+        }
+        for sg in (city_suggestions or [])
+        if sg.get("lat") is not None and sg.get("lon") is not None
+    ]
+    fs_btn_markup = (
+        f'<button id="fsBtn" type="button" title="Mapa em tela cheia" '
+        f'style="position:fixed;top:12px;right:12px;z-index:1000;background:{palette["surface"]};'
+        f'color:{palette["text"]};border:1.5px solid {palette["border"]};border-radius:999px;'
+        f'padding:6px 12px;font-family:Lexend,sans-serif;font-weight:700;font-size:12.5px;'
+        f'cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.14);">⛶ Tela cheia</button>'
+        if show_inline_fs
+        else ""
+    )
 
     walk_pos_js = "null"
     if walking_mode and routes_js:
@@ -410,10 +440,62 @@ def render_leaflet_map(
           border: 3px solid #FFFFFF;
           animation: walkPulse 2.4s ease-in-out infinite;
         }}
+        .qr-pin-sugg {{
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 26px;
+          height: 26px;
+          border-radius: 50%;
+          font-size: 12px;
+          background: {palette["surface"]};
+          border: 2px dashed {palette["accent"]};
+          box-shadow: 0 3px 10px rgba(0,0,0,0.14);
+          opacity: 0.92;
+        }}
+        .qr-pin-sugg.overload {{
+          border-color: {palette["warn"]};
+        }}
+        .leaflet-popup-content-wrapper {{
+          background: {palette["surface"]} !important;
+          color: {palette["text"]} !important;
+          border: 1px solid {palette["border"]};
+          border-radius: 16px !important;
+          box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18) !important;
+          font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+        }}
+        .leaflet-popup-tip {{
+          background: {palette["surface"]} !important;
+        }}
+        .leaflet-popup-content {{
+          margin: 10px 13px !important;
+          font-size: 12.5px !important;
+          line-height: 1.45 !important;
+          color: {palette["text"]} !important;
+        }}
+        .leaflet-control-zoom a {{
+          background: {palette["surface"]} !important;
+          color: {palette["text"]} !important;
+          border-color: {palette["border"]} !important;
+        }}
+        .qr-pop-live {{
+          display: inline-block;
+          margin-top: 5px;
+          padding: 2px 8px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 700;
+          background: {palette["accent_soft"]};
+          color: {palette["accent"]};
+        }}
+        .qr-pop-live.warn {{
+          background: {palette["warn_soft"]};
+          color: {palette["warn"]};
+        }}
       </style>
     </head>
     <body>
-      <button id="fsBtn" type="button" title="Mapa em tela cheia" style="position:fixed;top:12px;right:12px;z-index:1000;background:#FFFFFF;color:#1A5E4E;border:1.5px solid #D2DDD4;border-radius:12px;padding:6px 11px;font-family:Lexend,sans-serif;font-weight:700;font-size:12.5px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.12);">⛶ Tela cheia</button>
+      {fs_btn_markup}
       <div id="map"></div>
       <script>
         const fsBtn = document.getElementById('fsBtn');
@@ -434,7 +516,7 @@ def render_leaflet_map(
         }}
         const map = L.map('map', {{ zoomControl: true }}).setView([{center_lat}, {center_lon}], 14);
         L.tileLayer('{palette["map_tiles"]}', {{
-          attribution: '&copy; OpenStreetMap',
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
           maxZoom: 19
         }}).addTo(map);
 
@@ -531,6 +613,25 @@ def render_leaflet_map(
           const reasonsTxt = (mp.reasons && mp.reasons.length) ? ('<br><span style="font-size:11.5px;color:#475569;">' + mp.reasons.join(' • ') + '</span>') : '';
           const noteTxt = mp.note ? ('<br><em style="font-size:11.5px;">' + mp.note + '</em>') : '';
           L.marker([mp.lat, mp.lon], {{ icon: pin }}).addTo(map).bindPopup('<strong>' + glyph + ' ' + mp.name + '</strong><br><span>' + badge + '</span>' + reasonsTxt + noteTxt);
+        }});
+
+        const citySuggestions = {json.dumps(suggestions_to_draw)};
+        citySuggestions.forEach((sg) => {{
+          const isOv = sg.kind === 'sobrecarga';
+          const glyph = isOv ? '⚡' : '🌿';
+          const badge = isOv ? 'Sugestão da cidade • Atenção sensorial' : 'Sugestão da cidade • Local calmo';
+          const pin = L.divIcon({{
+            className: '',
+            html: '<div class="qr-pin-sugg' + (isOv ? ' overload' : '') + '">' + glyph + '</div>',
+            iconSize: [26, 26],
+            iconAnchor: [13, 13]
+          }});
+          const reasonsTxt = (sg.reasons && sg.reasons.length) ? ('<br><span style="font-size:11px;opacity:0.85;">' + sg.reasons.join(' • ') + '</span>') : '';
+          const peakTxt = sg.peak_hours ? ('<br><span style="font-size:11px;opacity:0.78;">🕒 ' + sg.peak_hours + '</span>') : '';
+          const liveTxt = sg.live ? ('<br><span class="qr-pop-live' + (sg.live_tone === 'sobrecarga' ? ' warn' : '') + '">🌡️ ' + sg.live + '</span>') : '';
+          L.marker([sg.lat, sg.lon], {{ icon: pin }}).addTo(map).bindPopup(
+            '<strong>' + glyph + ' ' + sg.name + '</strong><br><span style="font-size:11.5px;opacity:0.85;">' + badge + '</span>' + reasonsTxt + peakTxt + liveTxt
+          );
         }});
 
         const walkPos = {walk_pos_js};
