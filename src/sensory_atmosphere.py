@@ -397,7 +397,7 @@ def build_cloud_mascot_state(
     )
 
 
-def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66) -> str:
+def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66, show_aura: bool = False) -> str:
     """Desenha o SVG da Nuvem Viva adaptando formato, cor sutil, acessórios e detalhes sazonais."""
     # Formatos distintos da nuvem conforme perfil/emoção
     if state.shape == "brisa":
@@ -471,9 +471,10 @@ def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66) -> str:
             f'<polygon points="62,49.5 64,54 62,58.5 60,54" fill="{state.stroke}"/>'
         )
     else:
+        # Folhinha de eucalipto no topo direito (identidade Nino oficial)
         acc_svg = (
-            '<path d="M40 18 C41 11 49 11 51 17 C45 19.5 42 19 40 18 Z" fill="#5CA885"/>'
-            '<line x1="40" y1="20" x2="40" y2="15" stroke="#2F7A6F" stroke-width="2" stroke-linecap="round"/>'
+            '<path d="M53 23 C54 14 63 12 66 18 C62 24 56 25 53 23 Z" fill="#5FA387" stroke="#1A5E4E" stroke-width="1.3" stroke-linejoin="round"/>'
+            '<path d="M53 23 Q58 19 63 17" stroke="#1A5E4E" stroke-width="1.1" stroke-linecap="round" fill="none"/>'
         )
 
     # Detalhe sutil sazonal ou festivo (nunca gritante ou piscante)
@@ -503,19 +504,27 @@ def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66) -> str:
     else:
         detail_svg = '<circle cx="61" cy="20" r="4.5" fill="#F2CF7E" opacity="0.72"/>'
 
+    aura_svg = (
+        '<circle cx="40" cy="39" r="35" fill="none" stroke="#DCE6DD" stroke-width="2.5" opacity="0.75"/>'
+        '<circle cx="40" cy="39" r="29" fill="#E8F1EB" opacity="0.55"/>'
+        if show_aura
+        else ""
+    )
     return (
         f'<svg viewBox="0 0 80 72" width="{size}" height="{int(size * 0.9)}" role="img" '
         f'aria-label="{html.escape(state.mood_label)}">'
         '<defs>'
-        '<linearGradient id="ninoCloudGrad" x1="0" y1="0" x2="1" y2="1">'
-        f'<stop offset="0%" stop-color="{state.grad_start}"/>'
+        '<linearGradient id="ninoCloudGrad" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0%" stop-color="#FFFFFF"/>'
+        f'<stop offset="52%" stop-color="{state.grad_start}"/>'
         f'<stop offset="100%" stop-color="{state.grad_end}"/>'
         '</linearGradient>'
         '</defs>'
+        f'{aura_svg}'
         f'{detail_svg}'
-        f'<path d="{body_path}" fill="url(#ninoCloudGrad)" stroke="{state.stroke}" stroke-width="2.3" stroke-linejoin="round"/>'
-        f'<ellipse cx="26.5" cy="44.2" rx="3.4" ry="2" fill="{state.cheek}" opacity="0.45"/>'
-        f'<ellipse cx="53.5" cy="44.2" rx="3.4" ry="2" fill="{state.cheek}" opacity="0.45"/>'
+        f'<path d="{body_path}" fill="url(#ninoCloudGrad)" stroke="{state.stroke}" stroke-width="2.2" stroke-linejoin="round"/>'
+        f'<ellipse cx="26.5" cy="44.2" rx="3.5" ry="2.1" fill="{state.cheek}" opacity="0.5"/>'
+        f'<ellipse cx="53.5" cy="44.2" rx="3.5" ry="2.1" fill="{state.cheek}" opacity="0.5"/>'
         f'{face_svg}'
         f'{acc_svg}'
         '</svg>'

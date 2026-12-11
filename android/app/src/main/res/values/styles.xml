@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.QRota" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/qrota_bg</item>
+        <item name="android:statusBarColor">@color/qrota_bg</item>
+        <item name="android:navigationBarColor">@color/qrota_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="colorPrimary">@color/qrota_forest</item>
+        <item name="colorAccent">@color/qrota_forest</item>
+    </style>
+</resources>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96" fill="none" role="img" aria-label="Logo QRota">
+  <defs>
+    <linearGradient id="qrotaSage" x1="30%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FAF8F5"/>
+      <stop offset="55%" stop-color="#DCE6DD"/>
+      <stop offset="100%" stop-color="#B9D1C0"/>
+    </linearGradient>
+  </defs>
+  <!-- Fluffy cloud silhouette with organic bottom opening for the calm S-path -->
+  <path d="M29 73 C14 73 7 62 9 50 C11 39 19 32 30 32 C35 16 50 8 66 11 C80 14 91 24 93 38 C104 40 111 49 109 60 C107 68 99 73 88 73 L74 73"
+        fill="url(#qrotaSage)" stroke="#1A5E4E" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Left edge of winding path emerging gently from inside the cloud -->
+  <path d="M28 89 C30 75 47 72 52 63 C56 55 43 49 48 42 C52 36 62 35 71 34"
+        stroke="#1A5E4E" stroke-width="5.0" stroke-linecap="round" fill="none"/>
+  <!-- Right edge of winding path -->
+  <path d="M72 89 C67 80 57 78 63 69 C69 61 81 58 79 49 C78 44 73 41 66 39"
+        stroke="#1A5E4E" stroke-width="5.0" stroke-linecap="round" fill="none"/>
+</svg>
