@@ -45,10 +45,11 @@ class CandidateRoute:
 def compute_segment_sensory_cost(
     segment: UrbanSegment,
     weights: SensoryWeights,
+    distance_scale_m: float = 1000.0,
 ) -> float:
-    """Calcula custo sensorial normalizado de um trecho urbano."""
+    """Calcula custo sensorial normalizado de um trecho urbano na mesma escala 0..1."""
     noise_norm = max(0.0, min(1.0, (segment.noise_db - 40.0) / 50.0))
-    dist_norm = segment.distance_m / 1000.0
+    dist_norm = segment.distance_m / max(distance_scale_m, 1.0)
     refuge_discount = weights.refuge_bonus if segment.has_calm_refuge else 0.0
 
     cost = (
@@ -64,12 +65,16 @@ def compute_segment_sensory_cost(
 def compute_route_metrics(
     route: CandidateRoute,
     weights: SensoryWeights,
+    distance_scale_m: float = 1000.0,
 ) -> Dict[str, float]:
     """Agrega distancia total, ruido medio, aglomeracao media e custo sensorial."""
     total_distance = sum(s.distance_m for s in route.segments)
     avg_noise = sum(s.noise_db for s in route.segments) / max(len(route.segments), 1)
     avg_crowd = sum(s.crowd_index for s in route.segments) / max(len(route.segments), 1)
-    sensory_cost = sum(compute_segment_sensory_cost(s, weights) for s in route.segments)
+    sensory_cost = sum(
+        compute_segment_sensory_cost(s, weights, distance_scale_m=distance_scale_m)
+        for s in route.segments
+    )
     refuges = sum(1 for s in route.segments if s.has_calm_refuge)
     return {
         "distance_m": float(total_distance),
@@ -90,8 +95,14 @@ def build_route_selection_qubo(
     q_matrix = np.zeros((n, n), dtype=float)
     metrics_list: List[Dict[str, float]] = []
 
+    max_route_dist = max(
+        (float(sum(s.distance_m for s in r.segments)) for r in routes),
+        default=1000.0,
+    )
+    distance_scale = max(max_route_dist, 1000.0)
+
     for i, route in enumerate(routes):
-        m = compute_route_metrics(route, weights)
+        m = compute_route_metrics(route, weights, distance_scale_m=distance_scale)
         metrics_list.append(m)
         q_matrix[i, i] = m["sensory_cost"] - selection_penalty
         for j in range(i + 1, n):

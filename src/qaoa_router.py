@@ -132,10 +132,19 @@ def optimize_calm_route(
         probs = simulate(params[:layers] / scale, params[layers:])
         return float(np.dot(probs, diag))
 
-    x0 = np.concatenate([np.linspace(0.4, 0.9, layers), np.linspace(0.55, 0.25, layers)])
-    res = minimize(objective, x0=x0, method="COBYLA", options={"maxiter": 60})
-    opt_g = [float(v / scale) for v in res.x[:layers]]
-    opt_b = [float(v) for v in res.x[layers:]]
+    seeds = [
+        np.concatenate([np.linspace(0.4, 0.9, layers), np.linspace(0.55, 0.25, layers)]),
+        np.concatenate([np.linspace(0.8, 0.3, layers), np.linspace(0.35, 0.70, layers)]),
+        np.concatenate([np.linspace(0.25, 1.1, layers), np.linspace(0.65, 0.20, layers)]),
+    ]
+    best_res = None
+    for x0 in seeds:
+        cand_res = minimize(objective, x0=x0, method="COBYLA", options={"maxiter": 75})
+        if best_res is None or float(cand_res.fun) < float(best_res.fun):
+            best_res = cand_res
+    assert best_res is not None
+    opt_g = [float(v / scale) for v in best_res.x[:layers]]
+    opt_b = [float(v) for v in best_res.x[layers:]]
 
     if QISKIT_AVAILABLE:
         qc = QuantumCircuit(n)
