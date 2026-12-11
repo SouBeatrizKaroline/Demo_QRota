@@ -11,7 +11,7 @@ from .realtime_context import RouteStepCue, format_duration_pt, format_km_pt
 from .sensory_atmosphere import CloudMascotState, render_cloud_mascot_svg
 
 
-def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
+def _gps_locator_component_html(palette: Dict[str, Any], compact: bool = False) -> str:
     """Botão nativo de GPS do navegador (100% sem chave de API) com fallback seguro."""
     return f"""
     <!DOCTYPE html>
@@ -83,7 +83,7 @@ def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
     </head>
     <body>
       <div class="gps-wrap">
-        <button id="gpsBtn" class="gps-btn" type="button" title="Usar minha localização atual (GPS)">📍 Minha localização</button>
+        <button id="gpsBtn" class="gps-btn" type="button" title="Usar minha localização atual (GPS)">{"◎" if compact else "📍 Minha localização"}</button>
         <div id="gpsStatus" class="gps-status"></div>
       </div>
       <script>
@@ -299,13 +299,16 @@ def _floating_cloud_mascot_html(
           {svg_markup}
           <span class="nino-online-dot" aria-hidden="true"></span>
         </summary>
-        <div class="nino-bubble" style="border-color:{cloud.stroke};">
-          <div class="nino-bubble-title" style="color:{cloud.stroke};">☁️ {html.escape(cloud.mood_label)}</div>
-          <div class="nino-bubble-text">{html.escape(cloud.message)}</div>
+        <div class="nino-bubble">
+          <div class="nino-bubble-title">☁️ Nino Mascote • {html.escape(cloud.mood_label)}</div>
+          <div class="nino-msg-box">✨ {html.escape(cloud.message)}</div>
+          <a class="nino-pause-link" href="?acao=pausa{ceu_qs}" target="_self">
+            <span>☕ Entrar no Modo Pausa</span>
+            <span>›</span>
+          </a>
           <div class="nino-quick-actions">
-            <a class="nino-act-btn primary" href="?acao=pausa{ceu_qs}" target="_self">🫁 Respirar</a>
             <a class="nino-act-btn" href="?acao=ritmo{ceu_qs}" target="_self">☁️ Meu Céu</a>
-            <a class="nino-act-btn" href="?acao=locais{ceu_qs}" target="_self">🌿 Refúgios</a>
+            <a class="nino-act-btn" href="?acao=locais{ceu_qs}" target="_self">🌿 Zonas Calmas</a>
           </div>
         </div>
       </details>
