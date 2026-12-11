@@ -1,8 +1,8 @@
-"""Correlação em tempo real de clima, claridade (UV), trânsito e contexto urbano para o QRota.
+"""Correlação em tempo real de clima, claridade (UV), qualidade do ar, trânsito e contexto urbano.
 
-Integra dados abertos da Open-Meteo (clima, chuva, vento, UV e horário local) com
-elementos viários reais do OpenStreetMap (OSRM + Overpass) para estimar o conforto
-sensorial com maior precisão e explicar o resultado em linguagem simples.
+Integra dados abertos da Open-Meteo (clima, chuva, vento, UV, horário local e qualidade do ar PM2.5/AQI)
+com elementos viários reais do OpenStreetMap (OSRM + Overpass) para estimar o conforto sensorial,
+gerar a linha do tempo previsível do trajeto e explicar a escolha em linguagem simples e inclusiva.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Tuple
 
 from .graph_qubo import CandidateRoute, UrbanSegment
 
-USER_AGENT = "QRota-Accessible-Router/2.0 (https://github.com/SouBeatrizKaroline/Demo_QRota)"
+USER_AGENT = "QRota-Accessible-Router/2.2 (https://github.com/SouBeatrizKaroline/Demo_QRota)"
 
 WMO_WEATHER_MAP: Dict[int, Tuple[str, str]] = {
     0: ("Céu limpo", "☀️"),
@@ -60,7 +60,7 @@ MAJOR_ROAD_KEYWORDS = (
 
 @dataclass(frozen=True)
 class RealtimeWeather:
-    """Condições meteorológicas e solares em tempo real no corredor da rota."""
+    """Condições meteorológicas, solares e de qualidade do ar em tempo real."""
 
     temperature_c: float
     feels_like_c: float
@@ -77,11 +77,14 @@ class RealtimeWeather:
     local_hour: int
     weekday: int
     is_live: bool
+    us_aqi: int = 32
+    pm2_5: float = 8.0
+    air_label: str = "Ar bom"
 
 
 @dataclass(frozen=True)
 class TrafficContext:
-    """Estado de trânsito urbano correlacionado por horário local, clima e vias."""
+    """Estado de trânsito urbano correlacionado por horário local, clima, ar e vias."""
 
     level: str  # "leve" | "moderado" | "intenso"
     label: str
@@ -93,12 +96,26 @@ class TrafficContext:
 
 
 @dataclass(frozen=True)
+class RouteStepCue:
+    """Etapa simplificada e previsível do trajeto para reduzir ansiedade antes de sair."""
+
+    order: int
+    street_name: str
+    distance_m: int
+    level: str  # "calmo" | "moderado" | "atencao"
+    level_label: str
+    tip: str
+
+
+@dataclass(frozen=True)
 class RouteEvaluation:
     """Avaliação completa e explicável de uma rota candidata."""
 
     candidate: CandidateRoute
     duration_min: int
+    duration_text: str
     distance_km: float
+    distance_text: str
     comfort_score: int
     comfort_label: str
     noise_label: str
@@ -108,6 +125,18 @@ class RouteEvaluation:
     nearby_hotspots: int
     major_road_pct: int
     short_reason: str
+    timeline: Tuple[RouteStepCue, ...] = ()
+
+
+def format_km_pt(km: float) -> str:
+    return f"{km:.2f} km".replace(".", ",")
+
+
+def format_duration_pt(minutes: int) -> str:
+    if minutes < 60:
+        return f"{minutes} min"
+    hours, rem = divmod(minutes, 60)
+    return f"{hours}h {rem:02d} min" if rem else f"{hours}h"
 
 
 def _http_get_json(url: str, timeout: int = 10) -> Any:
@@ -123,6 +152,14 @@ def _describe_wmo(code: int, is_day: bool) -> Tuple[str, str]:
     if not is_day and code == 2:
         return ("Noite com nuvens", "☁️")
     return label, icon
+
+
+def _air_quality_label(us_aqi: int) -> str:
+    if us_aqi <= 50:
+        return "Ar bom"
+    if us_aqi <= 100:
+        return "Ar moderado"
+    return "Ar carregado"
 
 
 def fallback_weather() -> RealtimeWeather:
@@ -145,11 +182,35 @@ def fallback_weather() -> RealtimeWeather:
         local_hour=now.hour,
         weekday=now.weekday(),
         is_live=False,
+        us_aqi=35,
+        pm2_5=9.0,
+        air_label="Ar bom",
     )
 
 
+def fetch_realtime_air_quality(lat: float, lon: float) -> Tuple[int, float, str]:
+    """Consulta qualidade do ar (US AQI e PM2.5) via Open-Meteo Air Quality."""
+    params = urllib.parse.urlencode(
+        {
+            "latitude": f"{lat:.5f}",
+            "longitude": f"{lon:.5f}",
+            "current": "us_aqi,pm2_5",
+            "timezone": "auto",
+        }
+    )
+    url = f"https://air-quality-api.open-meteo.com/v1/air-quality?{params}"
+    try:
+        data = _http_get_json(url, timeout=8)
+        cur = data.get("current", {})
+        aqi = int(round(float(cur.get("us_aqi", 35))))
+        pm25 = round(float(cur.get("pm2_5", 9.0)), 1)
+        return aqi, pm25, _air_quality_label(aqi)
+    except Exception:
+        return 35, 9.0, "Ar bom"
+
+
 def fetch_realtime_weather(lat: float, lon: float) -> RealtimeWeather:
-    """Consulta clima, chuva, vento, nuvens, UV e horário local via Open-Meteo."""
+    """Consulta clima, chuva, vento, nuvens, UV, horário local e qualidade do ar via Open-Meteo."""
     params = urllib.parse.urlencode(
         {
             "latitude": f"{lat:.5f}",
@@ -177,6 +238,7 @@ def fetch_realtime_weather(lat: float, lon: float) -> RealtimeWeather:
         is_day = bool(int(cur.get("is_day", 1)))
         code = int(cur.get("weather_code", 2))
         label, icon = _describe_wmo(code, is_day)
+        us_aqi, pm2_5, air_label = fetch_realtime_air_quality(lat, lon)
 
         return RealtimeWeather(
             temperature_c=round(float(cur.get("temperature_2m", 25.0)), 1),
@@ -194,6 +256,9 @@ def fetch_realtime_weather(lat: float, lon: float) -> RealtimeWeather:
             local_hour=hour,
             weekday=local_dt.weekday(),
             is_live=True,
+            us_aqi=us_aqi,
+            pm2_5=pm2_5,
+            air_label=air_label,
         )
     except Exception:
         return fallback_weather()
@@ -203,7 +268,7 @@ def infer_traffic_context(
     weather: RealtimeWeather,
     hotspot_count: int = 0,
 ) -> TrafficContext:
-    """Correlaciona horário local, dia da semana, chuva e adensamento urbano."""
+    """Correlaciona horário local, dia da semana, chuva, qualidade do ar e adensamento urbano."""
     hour = weather.local_hour
     is_weekend = weather.weekday >= 5
     is_raining = weather.precipitation_mm >= 0.2 or weather.weather_code in (
@@ -219,17 +284,17 @@ def infer_traffic_context(
         base_mult = 1.05
         level = "moderado"
         label = "Trânsito moderado"
-        reason = f"Movimento comercial ({weather.local_time_str})"
+        reason = f"Movimento do dia ({weather.local_time_str})"
     elif 20 <= hour <= 22:
         base_mult = 0.86
         level = "leve"
         label = "Trânsito leve"
-        reason = f"Fluxo reduzindo à noite ({weather.local_time_str})"
+        reason = f"Movimento diminuindo ({weather.local_time_str})"
     else:
         base_mult = 0.72
         level = "leve"
         label = "Trânsito tranquilo"
-        reason = f"Horário calmo ({weather.local_time_str})"
+        reason = f"Horário mais calmo ({weather.local_time_str})"
 
     if is_raining:
         base_mult = round(min(1.42, base_mult + 0.16), 2)
@@ -239,45 +304,51 @@ def infer_traffic_context(
         elif level == "moderado":
             level = "intenso"
             label = "Trânsito intenso"
-        reason = f"{reason} + chuva aumenta lentidão e buzinas"
+        reason = f"{reason} • chuva gera mais lentidão e buzinas"
     elif hotspot_count >= 12 and level == "moderado":
         base_mult = round(base_mult + 0.08, 2)
-        reason = f"{reason} + muitos cruzamentos no entorno"
+        reason = f"{reason} • vários cruzamentos na área"
+
+    if weather.us_aqi > 75:
+        base_mult = round(min(1.45, base_mult + 0.07), 2)
+        reason = f"{reason} • {weather.air_label} (AQI {weather.us_aqi})"
+    else:
+        reason = f"{reason} • {weather.air_label}"
 
     if not weather.is_day:
-        light_label = "Baixa claridade"
-        light_note = "Sem sol direto; atenção apenas a faróis em avenidas."
+        light_label = "Luz noturna"
+        light_note = "Sem sol direto. Vale atenção apenas aos faróis nas avenidas."
     elif is_raining or weather.cloud_cover_pct >= 75:
         light_label = "Luz suave"
-        light_note = "Céu fechado reduz o ofuscamento visual."
+        light_note = "Céu nublado deixa a visão mais descansada."
     elif weather.uv_index >= 6.0 or (weather.cloud_cover_pct < 35 and 10 <= hour <= 15):
         light_label = "Sol forte"
-        light_note = f"UV {weather.uv_index:.0f} — ruas arborizadas trazem mais alívio."
+        light_note = f"UV {weather.uv_index:.0f} — ruas com árvores e sombra ajudam bastante."
     else:
-        light_label = "Claridade moderada"
-        light_note = f"UV {weather.uv_index:.0f} — conforto visual equilibrado."
+        light_label = "Claridade confortável"
+        light_note = f"UV {weather.uv_index:.0f} — luz agradável para caminhar."
 
     effects: List[str] = []
     if is_raining:
-        effects.append("a chuva tende a deixar o trânsito mais barulhento nas avenidas")
+        effects.append("a chuva costuma deixar as avenidas mais barulhentas")
     elif level == "intenso":
-        effects.append("o horário de pico aumenta o ruído e o fluxo em vias grandes")
+        effects.append("este é um horário com mais carros e barulho nas vias grandes")
     elif level == "moderado":
-        effects.append("há movimento regular nas avenidas principais")
+        effects.append("há movimento comum nas avenidas principais")
     else:
-        effects.append("o trânsito está mais calmo neste horário")
+        effects.append("as ruas estão mais calmas neste horário")
 
     if weather.is_day and (weather.uv_index >= 6.0 or weather.feels_like_c >= 30.0):
-        effects.append("o calor/sol forte faz áreas verdes e sombra pesarem mais na escolha")
+        effects.append("o sol forte faz ruas com sombra valerem mais pontos")
     elif not weather.is_day:
-        effects.append("à noite priorizamos ruas previsíveis e com menos faróis intensos")
+        effects.append("à noite damos preferência a trechos previsíveis e com menos faróis")
     elif is_raining:
-        effects.append("o céu nublado reduz a claridade forte")
+        effects.append("o céu fechado já alivia a claridade")
 
     correlation_summary = (
         f"Como {effects[0]}"
         + (f" e {effects[1]}" if len(effects) > 1 else "")
-        + ", ajustamos o peso de cada rua automaticamente."
+        + ", ajustamos a escolha do caminho automaticamente para você."
     )
 
     return TrafficContext(
@@ -291,12 +362,58 @@ def infer_traffic_context(
     )
 
 
+def build_route_timeline(
+    osrm_route: Dict[str, Any],
+    traffic: TrafficContext,
+) -> Tuple[RouteStepCue, ...]:
+    """Agrupa as etapas do OSRM em passos previsíveis com nível de calma por trecho."""
+    legs = osrm_route.get("legs", [])
+    steps = legs[0].get("steps", []) if legs else []
+    merged: List[Dict[str, Any]] = []
+
+    for s in steps:
+        raw_name = str(s.get("name", "")).strip()
+        dist = int(round(float(s.get("distance", 0.0))))
+        if dist < 25 and raw_name == "":
+            continue
+        street = raw_name or "Trecho de ligação"
+        if merged and merged[-1]["street"].lower() == street.lower():
+            merged[-1]["dist"] += dist
+        else:
+            merged.append({"street": street, "dist": max(15, dist)})
+
+    cues: List[RouteStepCue] = []
+    for idx, item in enumerate(merged[:8], start=1):
+        name_l = item["street"].lower()
+        is_major = any(kw in name_l for kw in MAJOR_ROAD_KEYWORDS)
+        if is_major and traffic.level == "intenso":
+            lvl, lbl = "atencao", "Trecho mais movimentado"
+            tip = "Via maior em horário cheio. Se usar fone ou abafador, este é um bom momento."
+        elif is_major:
+            lvl, lbl = "moderado", "Movimento moderado"
+            tip = "Trecho de avenida. Atravesse com calma pela faixa e siga para ruas menores."
+        else:
+            lvl, lbl = "calmo", "Trecho mais calmo"
+            tip = "Rua de fluxo menor, mais confortável para ir no seu ritmo."
+        cues.append(
+            RouteStepCue(
+                order=idx,
+                street_name=item["street"],
+                distance_m=item["dist"],
+                level=lvl,
+                level_label=lbl,
+                tip=tip,
+            )
+        )
+    return tuple(cues)
+
+
 def noise_label_pt(db: float) -> str:
     if db <= 55.0:
-        return f"Silencioso (~{db:.0f} dB)"
+        return f"Calmo (~{db:.0f} dB)"
     if db <= 66.0:
         return f"Moderado (~{db:.0f} dB)"
-    return f"Barulhento (~{db:.0f} dB)"
+    return f"Mais barulhento (~{db:.0f} dB)"
 
 
 def traffic_label_pt(crowd_idx: float) -> str:
@@ -304,27 +421,27 @@ def traffic_label_pt(crowd_idx: float) -> str:
         return "Pouco movimento"
     if crowd_idx <= 0.62:
         return "Movimento moderado"
-    return "Muito movimento"
+    return "Bastante movimento"
 
 
 def glare_label_pt(glare_idx: float, is_day: bool) -> str:
     if not is_day:
-        return "Luz noturna suave" if glare_idx <= 0.45 else "Faróis intensos"
+        return "Luz suave à noite" if glare_idx <= 0.45 else "Atenção a faróis"
     if glare_idx <= 0.34:
         return "Luz confortável"
     if glare_idx <= 0.62:
         return "Claridade moderada"
-    return "Sol forte / ofuscamento"
+    return "Sol forte"
 
 
 def comfort_badge_pt(score: int) -> str:
     if score >= 78:
-        return "Muito tranquila"
+        return "Bem tranquilo"
     if score >= 62:
-        return "Tranquila"
+        return "Tranquilo"
     if score >= 45:
-        return "Moderada"
-    return "Mais agitada"
+        return "Conforto médio"
+    return "Mais agitado"
 
 
 def evaluate_osrm_route(
@@ -335,9 +452,14 @@ def evaluate_osrm_route(
     weather: RealtimeWeather,
     traffic: TrafficContext,
 ) -> RouteEvaluation:
-    """Correlaciona geometria OSRM + refúgios + pontos de trânsito + clima em tempo real."""
+    """Correlaciona geometria OSRM + refúgios + pontos de trânsito + clima/ar em tempo real."""
     distance_m = int(round(float(osrm_route.get("distance", 1000.0))))
-    duration_min = max(1, int(round(float(osrm_route.get("duration", distance_m / 1.25)) / 60.0)))
+
+    realistic_walk_min = max(1, int(round(distance_m / 75.0)))
+    raw_dur_sec = float(osrm_route.get("duration", 0.0))
+    osrm_min = max(1, int(round(raw_dur_sec / 60.0))) if raw_dur_sec > 0 else realistic_walk_min
+    duration_min = realistic_walk_min if (distance_m / max(osrm_min, 1)) > 100.0 else osrm_min
+
     legs = osrm_route.get("legs", [])
     steps = legs[0].get("steps", []) if legs else []
 
@@ -352,7 +474,7 @@ def evaluate_osrm_route(
 
     nearby_refuges = 0
     for r in refuges:
-        if any(abs(lat - r["lat"]) < 0.0030 and abs(lon - r["lon"]) < 0.0030 for lon, lat in sampled):
+        if any(abs(lat - r["lat"]) < 0.0035 and abs(lon - r["lon"]) < 0.0035 for lon, lat in sampled):
             nearby_refuges += 1
 
     nearby_hotspots = 0
@@ -371,7 +493,8 @@ def evaluate_osrm_route(
         1,
     )
 
-    raw_crowd = (0.16 + 0.48 * ratio_major + 0.24 * hotspot_factor) * traffic.multiplier
+    aqi_bump = 0.06 if (weather.us_aqi > 75 and ratio_major > 0.25) else 0.0
+    raw_crowd = (0.16 + 0.48 * ratio_major + 0.24 * hotspot_factor + aqi_bump) * traffic.multiplier
     crowd_index = round(max(0.08, min(0.98, raw_crowd - (0.06 if has_refuge else 0.0))), 2)
 
     if not weather.is_day:
@@ -408,17 +531,20 @@ def evaluate_osrm_route(
     if ratio_major <= 0.22:
         reasons.append("passa por ruas mais residenciais")
     else:
-        reasons.append("cruza trechos de avenidas movimentadas")
+        reasons.append("cruza alguns trechos de avenidas")
     if nearby_refuges > 0:
-        plural = "área de pausa" if nearby_refuges == 1 else "áreas de pausa"
+        plural = "lugar de pausa" if nearby_refuges == 1 else "lugares de pausa"
         reasons.append(f"tem {nearby_refuges} {plural} por perto")
     if nearby_hotspots >= 5:
-        reasons.append(f"passa por {nearby_hotspots} cruzamentos ou paradas agitadas")
+        reasons.append(f"passa por {nearby_hotspots} cruzamentos ou paradas")
 
+    dist_km = round(distance_m / 1000.0, 2)
     return RouteEvaluation(
         candidate=candidate,
         duration_min=duration_min,
-        distance_km=round(distance_m / 1000.0, 2),
+        duration_text=format_duration_pt(duration_min),
+        distance_km=dist_km,
+        distance_text=format_km_pt(dist_km),
         comfort_score=comfort_score,
         comfort_label=comfort_badge_pt(comfort_score),
         noise_label=noise_label_pt(noise_db),
@@ -428,6 +554,7 @@ def evaluate_osrm_route(
         nearby_hotspots=nearby_hotspots,
         major_road_pct=int(round(ratio_major * 100)),
         short_reason=", ".join(reasons).capitalize() + ".",
+        timeline=build_route_timeline(osrm_route, traffic),
     )
 
 
@@ -437,7 +564,7 @@ def explain_recommendation(
     weather: RealtimeWeather,
     traffic: TrafficContext,
 ) -> str:
-    """Gera uma explicação curta, acolhedora e sem jargão de por que a rota foi escolhida."""
+    """Gera uma explicação curta, acolhedora e inclusiva de por que a rota foi escolhida."""
     others = [e for e in all_evals if e.candidate.route_id != chosen.candidate.route_id]
     parts: List[str] = []
 
@@ -448,27 +575,60 @@ def explain_recommendation(
         if diff_score >= 4:
             if diff_min > 0:
                 parts.append(
-                    f"Entrega mais tranquilidade (+{diff_score} pontos de conforto) "
-                    f"levando apenas {diff_min} min a mais."
+                    f"Este caminho traz mais tranquilidade (+{diff_score} pontos de conforto) "
+                    f"levando cerca de {diff_min} min a mais."
                 )
             else:
                 parts.append(
-                    f"É ao mesmo tempo mais tranquila (+{diff_score} pontos) e igualmente rápida."
+                    f"É mais tranquilo (+{diff_score} pontos de conforto) sem exigir uma volta longa."
                 )
         else:
-            parts.append("Tem o melhor equilíbrio entre calma, distância e previsibilidade agora.")
+            parts.append("É a opção mais equilibrada entre calma, distância e previsibilidade agora.")
     else:
-        parts.append("É o trajeto a pé mais equilibrado encontrado neste momento.")
+        parts.append("É o trajeto caminhando mais equilibrado encontrado neste momento.")
 
     if chosen.nearby_refuges > 0:
-        word = "ponto de descanso" if chosen.nearby_refuges == 1 else "pontos de descanso"
-        parts.append(f"Conta com {chosen.nearby_refuges} {word} próximos caso você queira fazer uma pausa.")
+        word = "lugar para descansar" if chosen.nearby_refuges == 1 else "lugares para descansar"
+        parts.append(f"Você terá {chosen.nearby_refuges} {word} por perto, se precisar.")
 
     if weather.is_day and weather.uv_index >= 6.0:
-        parts.append("Com o sol forte de agora, priorizamos menor exposição à claridade.")
+        parts.append("Como o sol está forte, demos preferência a trechos menos expostos.")
     elif weather.precipitation_mm >= 0.2:
-        parts.append("Com chuva no momento, evitamos vias onde o trânsito gera mais ruído.")
+        parts.append("Com chuva agora, evitamos vias onde o trânsito fica mais barulhento.")
     elif traffic.level == "intenso":
-        parts.append("No trânsito intenso deste horário, desviamos das avenidas mais carregadas.")
+        parts.append("Neste horário de pico, fugimos das avenidas mais carregadas.")
 
     return " ".join(parts[:3])
+
+
+def build_mascot_message(
+    chosen: RouteEvaluation,
+    weather: RealtimeWeather,
+    traffic: TrafficContext,
+    refuges_count: int,
+) -> str:
+    """Cria a fala acolhedora da mascote Lumi conforme as condições reais do momento."""
+    if weather.precipitation_mm >= 0.2:
+        return (
+            f"Oi! Eu sou a Lumi 🌿 Está chovendo agora ({weather.temperature_c:.0f}°C). "
+            f"Escolhi o {chosen.candidate.name} para evitar avenidas barulhentas. Vá sem pressa!"
+        )
+    if weather.is_day and weather.uv_index >= 6.0:
+        return (
+            f"Oi! Eu sou a Lumi 🌿 O sol está forte hoje (UV {weather.uv_index:.0f}). "
+            f"Priorizei um caminho mais suave para seus olhos. Leve água e vá no seu ritmo!"
+        )
+    if traffic.level == "intenso":
+        return (
+            f"Oi! Eu sou a Lumi 🌿 O trânsito está intenso agora ({weather.local_time_str}). "
+            f"O {chosen.candidate.name} desvia das vias mais agitadas. Se precisar, abra a aba Pausas!"
+        )
+    if refuges_count > 0:
+        return (
+            f"Oi! Eu sou a Lumi 🌿 Separei o {chosen.candidate.name} ({chosen.duration_text}) "
+            f"com {refuges_count} pontos de descanso por perto. Bom caminho!"
+        )
+    return (
+        f"Oi! Eu sou a Lumi 🌿 O {chosen.candidate.name} ({chosen.duration_text}) é o mais equilibrado agora. "
+        f"Você pode conferir cada rua antes de sair na aba Passo a passo!"
+    )
