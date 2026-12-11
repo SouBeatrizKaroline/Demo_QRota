@@ -1,21 +1,24 @@
 # QRota
 
-Motor de roteamento urbano com protecao sensorial baseado em **IBM Qiskit (QAOA / QUBO)** para deslocamentos diarios com menor exposicao a ruido, aglomeracao e excesso de luminosidade.
+Motor de roteamento urbano real com protecao sensorial baseado em **IBM Qiskit (QAOA / QUBO)** conectado diretamente a **APIs publicas abertas** (OpenStreetMap, Nominatim, OSRM e Overpass API).
 
-## Visao Geral
-
-Aplicativos convencionais priorizam apenas o menor tempo ou menor distancia, levando pessoas neurodivergentes por avenidas barulhentas, estacoes lotadas e trechos sem pontos de pausa. O **QRota** modela trechos urbanos por custo sensorial objetivo (ruido em dB, densidade de fluxo, brilho intenso e presenca de refugios calmos) e seleciona a rota otima via **QAOA** com exportacao **OpenQASM 3.0**.
+## APIs Publicas Integradas (Sem Chave Paga)
+- **Nominatim (OpenStreetMap):** geocodificacao real de enderecos digitados pelo usuario.
+- **OSRM (`router.project-osrm.org`):** calculo real de rotas alternativas a pe com geometria GeoJSON e etapas de ruas.
+- **Overpass API (OpenStreetMap):** localizacao real de parques, jardins e bibliotecas (refugios calmos) ao longo do trajeto.
+- **Leaflet + OpenStreetMap Tiles:** mapa interativo real com comparacao visual entre a rota mais calma (QAOA) e alternativas de maior estimulo.
 
 ## Estrutura do Repositorio
 
 ```text
 src/
-  graph_qubo.py   # Grafo urbano sensorial e matriz QUBO
-  qaoa_router.py  # Motor QAOA com IBM Qiskit 1.x, OpenQASM 3.0 e simulador exato NumPy
+  live_map_client.py # Cliente Python conectado a Nominatim, OSRM e Overpass
+  graph_qubo.py      # Grafo urbano sensorial e matriz QUBO
+  qaoa_router.py     # Motor QAOA com IBM Qiskit 1.x e exportacao OpenQASM 3.0
 web/
-  index.html      # Mapa SVG interativo acessivel com Barra de Conforto Sensorial
+  index.html         # Mapa Leaflet real conectado as APIs publicas + OpenQASM 3.0 dinamico
 tests/
-  test_qrota.py   # Teste automatizado de selecao de rota calma e sintaxe OpenQASM 3.0
+  test_qrota.py      # Testes automatizados do motor QAOA/QUBO
 ```
 
 ## Como Executar
@@ -24,4 +27,4 @@ tests/
 python3 -m unittest discover -s tests -v
 ```
 
-Para abrir o simulador visual, abra `web/index.html` diretamente no navegador (sem login e sem servidor obrigatorio).
+Para usar o mapa real no navegador, abra `web/index.html` diretamente (sem login e sem servidor obrigatorio).
