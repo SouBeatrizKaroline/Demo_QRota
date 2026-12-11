@@ -82,7 +82,7 @@ CAA_QUICK_CARDS = [
     ("🌿 Estou procurando um lugar tranquilo", "Preciso de um espaço com menos movimento e menos luz forte."),
 ]
 
-# Paletas editoriais calmas mesclando os 4 visuais
+# Paletas editoriais calmas mesclando os 4 visuais (com mapa OpenStreetMap 100% gratuito sem API key)
 THEMES = {
     "Jardim & Brisa": {
         "bg": "#F5F6F1",
@@ -102,7 +102,8 @@ THEMES = {
         "good_soft": "#E6F4EC",
         "shadow": "0 12px 32px rgba(22, 42, 44, 0.06)",
         "shadow_sm": "0 4px 14px rgba(22, 42, 44, 0.04)",
-        "map_tiles": "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+        "map_tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "map_filter": "saturate(0.72) brightness(1.03) contrast(0.95)",
         "route_main": "#1F6E65",
         "route_alt": "#C47443",
         "is_dark": False,
@@ -125,7 +126,8 @@ THEMES = {
         "good_soft": "#E7F3EF",
         "shadow": "0 12px 32px rgba(35, 37, 56, 0.06)",
         "shadow_sm": "0 4px 14px rgba(35, 37, 56, 0.04)",
-        "map_tiles": "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+        "map_tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "map_filter": "saturate(0.55) brightness(1.05) contrast(0.92)",
         "route_main": "#5A6B94",
         "route_alt": "#C18367",
         "is_dark": False,
@@ -148,7 +150,8 @@ THEMES = {
         "good_soft": "#163526",
         "shadow": "0 14px 36px rgba(0, 0, 0, 0.32)",
         "shadow_sm": "0 4px 14px rgba(0, 0, 0, 0.22)",
-        "map_tiles": "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        "map_tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "map_filter": "invert(92%) hue-rotate(180deg) brightness(92%) contrast(90%) saturate(0.75)",
         "route_main": "#4FD1C5",
         "route_alt": "#E5A54B",
         "is_dark": True,
@@ -171,7 +174,8 @@ THEMES = {
         "good_soft": "#DCFCE7",
         "shadow": "none",
         "shadow_sm": "none",
-        "map_tiles": "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+        "map_tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "map_filter": "contrast(1.12) saturate(0.85)",
         "route_main": "#0B5D56",
         "route_alt": "#B45309",
         "is_dark": False,
@@ -425,6 +429,9 @@ def render_leaflet_map(
           background: {palette["surface_soft"]};
           font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }}
+        .leaflet-tile-pane {{
+          filter: {palette.get("map_filter", "none")};
+        }}
         .qr-pin {{
           display: flex;
           align-items: center;
@@ -445,7 +452,7 @@ def render_leaflet_map(
       <script>
         const map = L.map('map', {{ zoomControl: true }}).setView([{center_lat}, {center_lon}], 14);
         L.tileLayer('{palette["map_tiles"]}', {{
-          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          attribution: '&copy; OpenStreetMap',
           maxZoom: 19
         }}).addTo(map);
 
@@ -1169,15 +1176,15 @@ _render_html(
         box-shadow: {palette["shadow_sm"]};
       }}
 
-      /* Mascote flutuante Nuvem Viva (Nino) */
+      /* Mascote flutuante Nuvem Viva (Nino) acima do botão do Streamlit Cloud */
       @keyframes ninoFloat {{
         0%, 100% {{ transform: translateY(0px) scale(1); }}
         50% {{ transform: translateY(-6px) scale(1.025); }}
       }}
       .nino-dock {{
         position: fixed;
-        right: 22px;
-        bottom: 20px;
+        right: 18px;
+        bottom: 72px;
         z-index: 9999;
         display: flex;
         flex-direction: column;
