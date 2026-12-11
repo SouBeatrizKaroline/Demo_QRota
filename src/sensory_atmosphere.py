@@ -73,7 +73,7 @@ SEASONS: Dict[str, SeasonInfo] = {
         icon="☀️",
         subtle_tint="#F7EFE0",
         accent_blend="#C98A3A",
-        note="Dias mais claros e quentes — priorizamos sombra e hidratação.",
+        note="Dias mais ensolarados e quentes, priorizamos sombra e hidratação.",
     ),
     "outono": SeasonInfo(
         key="outono",
@@ -81,7 +81,7 @@ SEASONS: Dict[str, SeasonInfo] = {
         icon="🍂",
         subtle_tint="#F5EDE6",
         accent_blend="#B6734E",
-        note="Luz mais amena e brisa leve — ótimo ritmo para caminhar com calma.",
+        note="Luz mais amena e brisa leve, ótimo ritmo para caminhar com calma.",
     ),
     "inverno": SeasonInfo(
         key="inverno",
@@ -89,7 +89,7 @@ SEASONS: Dict[str, SeasonInfo] = {
         icon="❄️",
         subtle_tint="#EAF1F6",
         accent_blend="#5C85A6",
-        note="Ar mais fresco e luz suave — atenção a chuvas rápidas e vento.",
+        note="Ar mais fresco e luz suave, atenção a chuvas rápidas e vento.",
     ),
     "primavera": SeasonInfo(
         key="primavera",
@@ -192,7 +192,7 @@ EMOTIONAL_STATES: Dict[str, EmotionalStateInfo] = {
     "sensivel": EmotionalStateInfo(
         key="sensivel",
         label="🫧 Sensível ao ambiente",
-        short_desc="Sons, luzes ou multidões incomodam mais agora — reforçamos a calma.",
+        short_desc="Sons, luzes ou multidões incomodam mais agora, reforçamos a calma.",
         cloud_grad_start="#E6F0FA",
         cloud_grad_end="#CDE0F5",
         cloud_stroke="#3E6B94",
@@ -587,7 +587,7 @@ def build_pre_walk_checklist(weather: RealtimeWeather) -> Tuple[Tuple[str, str],
     if weather.precipitation_mm >= 0.2:
         items.append(("chk_weather", "☂️ Guarda-chuva ou capa leve"))
     elif weather.is_day and weather.uv_index >= 5.5:
-        items.append(("chk_weather", "🕶️ Óculos escuros ou boné para o sol"))
+        items.append(("chk_weather", "🕶️ Óculos de sol ou boné"))
     else:
         items.append(("chk_weather", "🧥 Roupa confortável para o clima"))
     items.append(("chk_pause", "🌿 Já olhei os pontos de pausa do trajeto"))
@@ -668,7 +668,7 @@ def compute_calm_journey(
     if unlocked_count >= 4:
         gentle_note = "Você está cuidando muito bem do seu ritmo hoje. Siga sem pressa!"
     elif pauses_logged >= 1:
-        gentle_note = "Fazer pausas conta pontos de cuidado aqui — ótimo trabalho."
+        gentle_note = "Fazer pausas conta pontos de cuidado aqui, ótimo trabalho."
     elif checklist_done > 0:
         gentle_note = "Preparar pequenos detalhes antes de sair deixa o trajeto muito mais leve."
     else:

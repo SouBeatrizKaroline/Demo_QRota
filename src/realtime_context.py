@@ -370,10 +370,10 @@ def infer_traffic_context(
         light_note = "Céu nublado deixa a visão mais descansada."
     elif weather.uv_index >= 6.0 or (weather.cloud_cover_pct < 35 and 10 <= hour <= 15):
         light_label = "Sol forte"
-        light_note = f"UV {weather.uv_index:.0f} — ruas com árvores e sombra ajudam bastante."
+        light_note = f"UV {weather.uv_index:.0f}, ruas com árvores e sombra ajudam bastante."
     else:
         light_label = "Claridade confortável"
-        light_note = f"UV {weather.uv_index:.0f} — luz agradável para caminhar."
+        light_note = f"UV {weather.uv_index:.0f}, luz agradável para caminhar."
 
     effects: List[str] = []
     if is_raining:
