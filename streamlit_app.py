@@ -1,4 +1,4 @@
-"""Interface acessível, inclusiva e de baixa sobrecarga do QRota.
+"""Interface web moderna, acolhedora e de baixa sobrecarga do QRota (100% Python).
 
 Conecta mapas reais (OpenStreetMap, Nominatim, OSRM, Overpass), clima, UV e qualidade do ar
 em tempo real (Open-Meteo), otimização inteligente nos bastidores, atmosfera sazonal/festiva
@@ -18,7 +18,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from src.graph_qubo import CandidateRoute, SensoryWeights, UrbanSegment
-from src.qaoa_router import QISKIT_AVAILABLE, optimize_calm_route
+from src.qaoa_router import optimize_calm_route
 import src.realtime_context as _rc
 import src.sensory_atmosphere as _sa
 
@@ -52,13 +52,6 @@ build_cloud_mascot_state = _sa.build_cloud_mascot_state
 render_cloud_mascot_svg = _sa.render_cloud_mascot_svg
 resolve_atmosphere = _sa.resolve_atmosphere
 
-try:
-    import qiskit  # type: ignore
-
-    QISKIT_VERSION = getattr(qiskit, "__version__", "ativo")
-except ImportError:
-    QISKIT_VERSION = "simulador local"
-
 PRESET_TRIPS = {
     "Recife: Marco Zero → Parque da Jaqueira": (
         "Praça do Marco Zero, Recife, PE",
@@ -89,57 +82,72 @@ CAA_QUICK_CARDS = [
     ("🌿 Estou procurando um lugar tranquilo", "Preciso de um espaço com menos movimento e menos luz forte."),
 ]
 
-# Mescla dos 4 estilos visuais em paletas calmas, orgânicas e com alto conforto ocular
+# Paletas editoriais calmas mesclando os 4 visuais
 THEMES = {
     "Jardim & Brisa": {
-        "bg": "#F6F6F2",
+        "bg": "#F5F6F1",
+        "bg_grad": "radial-gradient(circle at 12% 0%, #E7F2EC 0%, #F5F6F1 48%, #F4F5F7 100%)",
+        "sidebar_bg": "#FAFBF8",
         "surface": "#FFFFFF",
-        "surface_soft": "#EDF2EF",
-        "border": "#D8E2DC",
-        "text": "#182B2D",
-        "muted": "#51696C",
+        "surface_soft": "#EDF3EF",
+        "border": "#DCE6E0",
+        "text": "#162A2C",
+        "muted": "#526A6D",
         "accent": "#1F6E65",
-        "accent_soft": "#E2F1EE",
+        "accent_2": "#358F7E",
+        "accent_soft": "#E2F2EE",
         "warn": "#B5622A",
         "warn_soft": "#FBF1E6",
         "good": "#22784B",
         "good_soft": "#E6F4EC",
+        "shadow": "0 12px 32px rgba(22, 42, 44, 0.06)",
+        "shadow_sm": "0 4px 14px rgba(22, 42, 44, 0.04)",
         "map_tiles": "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
         "route_main": "#1F6E65",
         "route_alt": "#C47443",
         "is_dark": False,
     },
     "Refúgio Pastel": {
-        "bg": "#F6F5F9",
+        "bg": "#F6F5FA",
+        "bg_grad": "radial-gradient(circle at 10% 0%, #ECEAF7 0%, #F6F5FA 52%, #F3F7F6 100%)",
+        "sidebar_bg": "#FAF9FD",
         "surface": "#FFFFFF",
-        "surface_soft": "#EEEBF5",
-        "border": "#DDD8EA",
-        "text": "#232536",
-        "muted": "#5C6078",
-        "accent": "#5A6B91",
-        "accent_soft": "#E7ECF6",
+        "surface_soft": "#EFEBF7",
+        "border": "#DFDAEC",
+        "text": "#232538",
+        "muted": "#5E627A",
+        "accent": "#5A6B94",
+        "accent_2": "#7486B0",
+        "accent_soft": "#E8EDF8",
         "warn": "#A86443",
         "warn_soft": "#FAF0EA",
         "good": "#3A7A68",
         "good_soft": "#E7F3EF",
+        "shadow": "0 12px 32px rgba(35, 37, 56, 0.06)",
+        "shadow_sm": "0 4px 14px rgba(35, 37, 56, 0.04)",
         "map_tiles": "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-        "route_main": "#5A6B91",
+        "route_main": "#5A6B94",
         "route_alt": "#C18367",
         "is_dark": False,
     },
     "Noturno Aconchegante": {
-        "bg": "#11191E",
-        "surface": "#182329",
-        "surface_soft": "#1F2D35",
-        "border": "#2C3E48",
-        "text": "#EBF2F1",
-        "muted": "#9BB0B6",
+        "bg": "#0F171C",
+        "bg_grad": "radial-gradient(circle at 12% 0%, #16292E 0%, #0F171C 52%, #111920 100%)",
+        "sidebar_bg": "#141F25",
+        "surface": "#18242B",
+        "surface_soft": "#203039",
+        "border": "#2B3F4A",
+        "text": "#ECF3F2",
+        "muted": "#9BB1B7",
         "accent": "#4FD1C5",
+        "accent_2": "#38B2AC",
         "accent_soft": "#163536",
         "warn": "#E5A54B",
         "warn_soft": "#322717",
         "good": "#5CD696",
         "good_soft": "#163526",
+        "shadow": "0 14px 36px rgba(0, 0, 0, 0.32)",
+        "shadow_sm": "0 4px 14px rgba(0, 0, 0, 0.22)",
         "map_tiles": "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
         "route_main": "#4FD1C5",
         "route_alt": "#E5A54B",
@@ -147,17 +155,22 @@ THEMES = {
     },
     "Alto Contraste": {
         "bg": "#FFFFFF",
+        "bg_grad": "none",
+        "sidebar_bg": "#F9FAFB",
         "surface": "#FFFFFF",
         "surface_soft": "#F3F4F6",
         "border": "#111827",
         "text": "#000000",
         "muted": "#1F2937",
         "accent": "#0B5D56",
+        "accent_2": "#0B5D56",
         "accent_soft": "#D9F2EE",
         "warn": "#9A3412",
         "warn_soft": "#FFEDD5",
         "good": "#14532D",
         "good_soft": "#DCFCE7",
+        "shadow": "none",
+        "shadow_sm": "none",
         "map_tiles": "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
         "route_main": "#0B5D56",
         "route_alt": "#B45309",
@@ -285,6 +298,24 @@ def cached_realtime_weather(lat_r: float, lon_r: float) -> RealtimeWeather:
     return fetch_realtime_weather(lat_r, lon_r)
 
 
+def _comfort_ring_svg(score: int, palette: Dict[str, Any]) -> str:
+    """Anel circular estilo app web moderno para o índice de conforto."""
+    pct = max(0, min(100, int(score)))
+    radius = 28
+    circ = 2 * 3.14159265 * radius
+    dash = circ * (pct / 100.0)
+    ring_color = palette["good"] if pct >= 65 else (palette["warn"] if pct < 48 else palette["accent"])
+    return (
+        f'<svg width="74" height="74" viewBox="0 0 74 74" role="img" aria-label="Conforto {pct} de 100">'
+        f'<circle cx="37" cy="37" r="{radius}" fill="none" stroke="{palette["surface_soft"]}" stroke-width="7"/>'
+        f'<circle cx="37" cy="37" r="{radius}" fill="none" stroke="{ring_color}" stroke-width="7" '
+        f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {circ:.1f}" transform="rotate(-90 37 37)"/>'
+        f'<text x="37" y="36" text-anchor="middle" font-size="16" font-weight="800" fill="{palette["text"]}">{pct}</text>'
+        f'<text x="37" y="49" text-anchor="middle" font-size="9.5" font-weight="600" fill="{palette["muted"]}">de 100</text>'
+        f"</svg>"
+    )
+
+
 def _meter_html(label: str, value_text: str, ratio_0_1: float, palette: Dict[str, Any]) -> str:
     pct = int(round(max(8.0, min(100.0, ratio_0_1 * 100.0))))
     bar_color = palette["good"] if ratio_0_1 <= 0.38 else (palette["warn"] if ratio_0_1 >= 0.68 else palette["accent"])
@@ -316,10 +347,10 @@ def _timeline_strip_html(timeline: Tuple[RouteStepCue, ...], palette: Dict[str, 
         '<div class="qr-timeline-box">'
         f'<div class="qr-timeline-head"><span><strong>Ritmo de calma no trajeto (A → B)</strong></span>'
         f'<span style="color:{palette["muted"]}; font-size:0.82rem;">Verde = mais calmo • Laranja = mais movimento</span></div>'
-        '<div style="display:flex; gap:5px; align-items:center;">'
-        f'<span style="font-size:0.78rem; font-weight:700; color:{palette["accent"]};">A</span>'
+        '<div style="display:flex; gap:6px; align-items:center;">'
+        f'<span class="qr-pin-mini" style="background:{palette["accent"]};">A</span>'
         f"{''.join(bars)}"
-        f'<span style="font-size:0.78rem; font-weight:700; color:{palette["text"]};">B</span>'
+        '<span class="qr-pin-mini" style="background:#1E293B;">B</span>'
         "</div></div>"
     )
 
@@ -390,22 +421,22 @@ def render_leaflet_map(
           width: 100%;
           margin: 0;
           padding: 0;
-          border-radius: 18px;
+          border-radius: 22px;
           background: {palette["surface_soft"]};
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }}
         .qr-pin {{
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 30px;
-          height: 30px;
+          width: 32px;
+          height: 32px;
           border-radius: 50%;
-          font-weight: 700;
+          font-weight: 800;
           font-size: 13px;
           color: #FFFFFF;
           border: 2.5px solid #FFFFFF;
-          box-shadow: 0 3px 10px rgba(0,0,0,0.22);
+          box-shadow: 0 4px 12px rgba(0,0,0,0.22);
         }}
       </style>
     </head>
@@ -426,7 +457,7 @@ def render_leaflet_map(
             const poly = L.polyline(r.coords, {{
               color: '{palette["route_alt"]}',
               weight: 4,
-              opacity: 0.68,
+              opacity: 0.65,
               dashArray: '8, 8'
             }}).addTo(map);
             poly.bindPopup('<strong>' + r.label + '</strong><br>Alternativa mais movimentada');
@@ -438,8 +469,8 @@ def render_leaflet_map(
           if (r.selected) {{
             L.polyline(r.coords, {{
               color: '{palette["route_main"]}',
-              weight: 13,
-              opacity: 0.18
+              weight: 14,
+              opacity: 0.16
             }}).addTo(map);
             const poly = L.polyline(r.coords, {{
               color: '{palette["route_main"]}',
@@ -453,14 +484,14 @@ def render_leaflet_map(
         const pinA = L.divIcon({{
           className: '',
           html: '<div class="qr-pin" style="background:{palette["route_main"]};">A</div>',
-          iconSize: [30, 30],
-          iconAnchor: [15, 15]
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
         }});
         const pinB = L.divIcon({{
           className: '',
           html: '<div class="qr-pin" style="background:#1E293B;">B</div>',
-          iconSize: [30, 30],
-          iconAnchor: [15, 15]
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
         }});
         L.marker([{origin[0]}, {origin[1]}], {{ icon: pinA }}).addTo(map).bindPopup('<strong>Ponto de partida</strong>');
         L.marker([{destination[0]}, {destination[1]}], {{ icon: pinB }}).addTo(map).bindPopup('<strong>Destino</strong>');
@@ -488,7 +519,7 @@ def render_leaflet_map(
         }});
 
         if (bounds.length > 0) {{
-          map.fitBounds(bounds, {{ padding: [38, 38] }});
+          map.fitBounds(bounds, {{ padding: [40, 40] }});
         }}
       </script>
     </body>
@@ -504,13 +535,22 @@ st.set_page_config(
 )
 
 # ---------------------------------------------------------------------------
-# Barra lateral enxuta em passos simples (baixa sobrecarga cognitiva)
+# Barra lateral com visual de aplicativo web moderno
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("## ☁️ QRota")
-    st.caption("Caminhos a pé com calma, previsibilidade e conexão com seu ritmo e com o clima.")
+    _render_html(
+        """
+        <div class="qr-side-brand">
+          <div class="qr-side-logo">☁️</div>
+          <div>
+            <div class="qr-side-title">QRota</div>
+            <div class="qr-side-sub">Caminhos calmos no seu ritmo</div>
+          </div>
+        </div>
+        """
+    )
 
-    st.markdown("#### 1. Para onde vamos?")
+    st.markdown('<div class="qr-side-step">1. Para onde vamos?</div>', unsafe_allow_html=True)
     preset_choice = st.selectbox(
         "Trajetos prontos para testar",
         options=["Personalizado"] + list(PRESET_TRIPS.keys()),
@@ -527,7 +567,7 @@ with st.sidebar:
     st.session_state["custom_orig"] = origin_text
     st.session_state["custom_dest"] = dest_text
 
-    st.markdown("#### 2. Como você está agora?")
+    st.markdown('<div class="qr-side-step">2. Como você está agora?</div>', unsafe_allow_html=True)
     emotion_keys = list(EMOTIONAL_STATES.keys())
     emotion_key = st.radio(
         "Estado emocional ou sobrecarga",
@@ -539,7 +579,7 @@ with st.sidebar:
     emo_info = EMOTIONAL_STATES[emotion_key]
     st.caption(emo_info.short_desc)
 
-    st.markdown("#### 3. O que ajuda mais hoje?")
+    st.markdown('<div class="qr-side-step">3. O que ajuda mais hoje?</div>', unsafe_allow_html=True)
     profile_name = st.radio(
         "Escolha um perfil rápido",
         options=list(SENSORY_PROFILES.keys()),
@@ -557,7 +597,7 @@ with st.sidebar:
 
     calc_btn = st.button("Encontrar caminho tranquilo", type="primary", use_container_width=True)
 
-    st.markdown("#### 4. Conforto da tela")
+    st.markdown('<div class="qr-side-step">4. Conforto da tela</div>', unsafe_allow_html=True)
     theme_name = st.selectbox(
         "Visual da tela",
         options=list(THEMES.keys()),
@@ -583,9 +623,9 @@ with st.sidebar:
 
 season_info, festival_info = resolve_atmosphere(season_override, festival_override)
 palette = THEMES[theme_name]
-font_px = "18px" if large_font else "15.5px"
+font_px = "17.5px" if large_font else "15.2px"
 
-# Toque sazonal/festivo super sutil no filete superior e nas pílulas (silenciado no Modo Foco ou Alto Contraste)
+# Toque sazonal/festivo sutil (silenciado no Modo Foco ou Alto Contraste)
 use_seasonal_tint = (not focus_mode) and (theme_name != "Alto Contraste")
 seasonal_strip_color = (
     festival_info.subtle_tint
@@ -597,63 +637,205 @@ seasonal_badge_bg = (
     if palette["is_dark"] or not use_seasonal_tint
     else (festival_info.subtle_tint or season_info.subtle_tint)
 )
+hero_banner_bg = (
+    palette["surface"]
+    if (palette["is_dark"] or not use_seasonal_tint)
+    else f"linear-gradient(135deg, {palette['surface']} 0%, {seasonal_badge_bg} 100%)"
+)
+breath_anim = "none" if focus_mode else "breathCircle 12s ease-in-out infinite"
 
-# CSS calmo, mesclando os 4 visuais + filete sazonal sutil + Nuvem Viva (Nino)
+# Design System Web completo em CSS (tipografia editorial, controles estilizados, cartões elevados)
 _render_html(
     f"""
     <style>
-      #MainMenu, footer {{ visibility: hidden; }}
+      @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+      #MainMenu, footer, [data-testid="stToolbar"] {{ visibility: hidden; }}
       header[data-testid="stHeader"] {{ background: transparent; }}
+
       .stApp {{
         background-color: {palette["bg"]};
+        background-image: {palette["bg_grad"]};
         color: {palette["text"]};
+        font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: {font_px};
       }}
+      h1, h2, h3, h4, .qr-brand-title, .qr-hero-time, .qr-side-title {{
+        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }}
+
+      /* Sidebar com acabamento web limpo */
       section[data-testid="stSidebar"] {{
-        background-color: {palette["surface"]};
+        background-color: {palette["sidebar_bg"]};
         border-right: 1px solid {palette["border"]};
+      }}
+      section[data-testid="stSidebar"] > div {{
+        padding-top: 1.2rem;
       }}
       section[data-testid="stSidebar"] * {{
         color: {palette["text"]};
       }}
+      .qr-side-brand {{
+        display: flex;
+        align-items: center;
+        gap: 0.72rem;
+        padding: 0.75rem 0.9rem;
+        background: {palette["surface"]};
+        border: 1px solid {palette["border"]};
+        border-radius: 18px;
+        box-shadow: {palette["shadow_sm"]};
+        margin-bottom: 1.05rem;
+      }}
+      .qr-side-logo {{
+        width: 40px;
+        height: 40px;
+        border-radius: 13px;
+        background: {palette["accent_soft"]};
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.3rem;
+      }}
+      .qr-side-title {{
+        font-size: 1.15rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }}
+      .qr-side-sub {{
+        font-size: 0.78rem;
+        color: {palette["muted"]};
+        margin-top: 2px;
+      }}
+      .qr-side-step {{
+        font-family: "Plus Jakarta Sans", sans-serif;
+        font-size: 0.82rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: {palette["accent"]};
+        margin: 1rem 0 0.45rem 0;
+      }}
+
+      /* Inputs e controles nativos do Streamlit com visual web moderno */
+      .stTextInput input, .stSelectbox div[data-baseweb="select"] > div {{
+        background-color: {palette["surface"]} !important;
+        border: 1.5px solid {palette["border"]} !important;
+        border-radius: 14px !important;
+        color: {palette["text"]} !important;
+        box-shadow: none !important;
+        transition: border-color 0.2s ease;
+      }}
+      .stTextInput input:focus, .stSelectbox div[data-baseweb="select"] > div:focus-within {{
+        border-color: {palette["accent"]} !important;
+      }}
+      div[role="radiogroup"] {{
+        gap: 0.36rem;
+      }}
+      div[role="radiogroup"] > label {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 13px;
+        padding: 0.48rem 0.75rem !important;
+        transition: all 0.18s ease;
+      }}
+      div[role="radiogroup"] > label:hover {{
+        border-color: {palette["accent"]};
+        background: {palette["accent_soft"]};
+      }}
+      div[role="radiogroup"] > label:has(input:checked) {{
+        background: {palette["accent_soft"]};
+        border-color: {palette["accent"]};
+        font-weight: 700;
+      }}
+      .stButton > button[kind="primary"] {{
+        background: linear-gradient(135deg, {palette["accent"]} 0%, {palette["accent_2"]} 100%) !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        border-radius: 15px !important;
+        padding: 0.68rem 1.1rem !important;
+        font-family: "Plus Jakarta Sans", sans-serif !important;
+        font-weight: 700 !important;
+        letter-spacing: -0.01em !important;
+        box-shadow: 0 8px 20px rgba(31, 110, 101, 0.22) !important;
+        transition: transform 0.16s ease, box-shadow 0.16s ease !important;
+      }}
+      .stButton > button[kind="primary"]:hover {{
+        transform: translateY(-1px);
+        box-shadow: 0 10px 24px rgba(31, 110, 101, 0.28) !important;
+      }}
+      details[data-testid="stExpander"] {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 15px;
+      }}
+
+      /* Abas estilo pílulas web modernas */
+      .stTabs [data-baseweb="tab-list"] {{
+        gap: 0.45rem;
+        background: {palette["surface"]};
+        border: 1px solid {palette["border"]};
+        border-radius: 16px;
+        padding: 0.35rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .stTabs [data-baseweb="tab"] {{
+        border-radius: 12px !important;
+        padding: 0.5rem 1rem !important;
+        font-family: "Plus Jakarta Sans", sans-serif !important;
+        font-weight: 700 !important;
+        font-size: 0.9rem !important;
+        color: {palette["muted"]} !important;
+        border: none !important;
+      }}
+      .stTabs [aria-selected="true"] {{
+        background: {palette["accent_soft"]} !important;
+        color: {palette["accent"]} !important;
+      }}
+      .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {{
+        display: none !important;
+      }}
+
       .block-container {{
-        padding-top: 1.1rem;
-        padding-bottom: 5.5rem;
-        max-width: 1240px;
+        padding-top: 1.25rem;
+        padding-bottom: 5.8rem;
+        max-width: 1260px;
       }}
-      .qr-season-ribbon {{
-        height: 4px;
-        width: 100%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, {palette["accent"]}, {seasonal_strip_color});
-        opacity: 0.72;
-        margin-bottom: 0.95rem;
-      }}
-      .qr-topbar {{
+
+      /* Cabeçalho web editorial com atmosfera sazonal sutil */
+      .qr-hero-header {{
+        background: {hero_banner_bg};
+        border: 1.5px solid {palette["border"]};
+        border-top: 4px solid {seasonal_strip_color};
+        border-radius: 24px;
+        padding: 1.35rem 1.6rem;
+        margin-bottom: 1.1rem;
+        box-shadow: {palette["shadow"]};
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
-        gap: 0.75rem;
-        margin-bottom: 1.15rem;
+        gap: 1rem;
       }}
       .qr-brand-title {{
         margin: 0;
-        font-size: 1.9rem;
+        font-size: 1.95rem;
         font-weight: 800;
-        letter-spacing: -0.025em;
+        letter-spacing: -0.03em;
         color: {palette["text"]};
+        line-height: 1.15;
       }}
       .qr-brand-sub {{
-        margin: 0.25rem 0 0 0;
+        margin: 0.32rem 0 0 0;
         color: {palette["muted"]};
         font-size: 0.98rem;
-        line-height: 1.45;
+        line-height: 1.48;
+        max-width: 680px;
       }}
       .qr-pill-group {{
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        gap: 0.48rem;
         align-items: center;
       }}
       .qr-live-pill {{
@@ -664,27 +846,29 @@ _render_html(
         color: {palette["accent"]};
         border: 1px solid {palette["border"]};
         border-radius: 999px;
-        padding: 0.38rem 0.9rem;
-        font-size: 0.84rem;
-        font-weight: 700;
+        padding: 0.42rem 0.95rem;
+        font-size: 0.83rem;
+        font-weight: 800;
       }}
       .qr-season-pill {{
         display: inline-flex;
         align-items: center;
         gap: 0.38rem;
-        background: {seasonal_badge_bg};
+        background: {palette["surface"]};
         color: {palette["text"]};
         border: 1px solid {palette["border"]};
         border-radius: 999px;
-        padding: 0.38rem 0.88rem;
+        padding: 0.42rem 0.92rem;
         font-size: 0.82rem;
-        font-weight: 600;
+        font-weight: 700;
       }}
+
+      /* Grade de contexto em tempo real */
       .qr-context-grid {{
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.9rem;
-        margin-bottom: 0.8rem;
+        gap: 0.95rem;
+        margin-bottom: 0.85rem;
       }}
       @media (max-width: 820px) {{
         .qr-context-grid {{ grid-template-columns: 1fr; }}
@@ -692,90 +876,117 @@ _render_html(
       .qr-ctx-card {{
         background: {palette["surface"]};
         border: 1.5px solid {palette["border"]};
-        border-radius: 18px;
-        padding: 0.95rem 1.1rem;
-        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+        border-radius: 20px;
+        padding: 1.05rem 1.2rem;
+        box-shadow: {palette["shadow_sm"]};
+        display: flex;
+        align-items: flex-start;
+        gap: 0.85rem;
+      }}
+      .qr-ctx-icon {{
+        width: 42px;
+        height: 42px;
+        flex-shrink: 0;
+        border-radius: 14px;
+        background: {palette["surface_soft"]};
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.28rem;
       }}
       .qr-ctx-kicker {{
-        font-size: 0.76rem;
+        font-size: 0.74rem;
         text-transform: uppercase;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.06em;
         color: {palette["muted"]};
-        font-weight: 700;
-        margin-bottom: 0.28rem;
+        font-weight: 800;
+        margin-bottom: 0.2rem;
       }}
       .qr-ctx-main {{
-        font-size: 1.12rem;
-        font-weight: 700;
+        font-family: "Plus Jakarta Sans", sans-serif;
+        font-size: 1.08rem;
+        font-weight: 800;
         color: {palette["text"]};
-        margin-bottom: 0.18rem;
+        margin-bottom: 0.16rem;
       }}
       .qr-ctx-sub {{
-        font-size: 0.85rem;
+        font-size: 0.84rem;
         color: {palette["muted"]};
         line-height: 1.4;
       }}
       .qr-corr-banner {{
-        background: {palette["surface_soft"]};
-        border-left: 4px solid {palette["accent"]};
-        border-radius: 14px;
-        padding: 0.78rem 1.05rem;
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-left: 5px solid {palette["accent"]};
+        border-radius: 16px;
+        padding: 0.85rem 1.15rem;
         margin-bottom: 1.25rem;
         color: {palette["text"]};
-        font-size: 0.94rem;
-        line-height: 1.48;
+        font-size: 0.93rem;
+        line-height: 1.5;
+        box-shadow: {palette["shadow_sm"]};
       }}
+
+      /* Cartão principal da rota com anel circular */
       .qr-hero-card {{
         background: {palette["surface"]};
         border: 1.5px solid {palette["border"]};
-        border-radius: 20px;
-        padding: 1.35rem 1.35rem;
-        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.05);
+        border-radius: 24px;
+        padding: 1.45rem 1.45rem;
+        box-shadow: {palette["shadow"]};
+      }}
+      .qr-hero-top {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 1rem;
       }}
       .qr-score-pill {{
         display: inline-block;
         background: {palette["good_soft"]};
         color: {palette["good"]};
         border-radius: 999px;
-        padding: 0.3rem 0.85rem;
-        font-size: 0.84rem;
-        font-weight: 700;
-        margin-bottom: 0.65rem;
+        padding: 0.28rem 0.8rem;
+        font-size: 0.8rem;
+        font-weight: 800;
+        margin-bottom: 0.45rem;
       }}
       .qr-hero-time {{
-        font-size: 1.78rem;
+        font-size: 1.85rem;
         font-weight: 800;
         color: {palette["text"]};
         margin: 0;
-        line-height: 1.18;
-        letter-spacing: -0.02em;
+        line-height: 1.12;
+        letter-spacing: -0.03em;
       }}
       .qr-hero-dist {{
         color: {palette["muted"]};
-        font-size: 0.95rem;
-        margin: 0.28rem 0 0.95rem 0;
+        font-size: 0.94rem;
+        margin: 0.25rem 0 0 0;
+        font-weight: 600;
       }}
       .qr-why-box {{
         background: {palette["surface_soft"]};
-        border-radius: 14px;
-        padding: 0.88rem 1rem;
+        border-radius: 16px;
+        padding: 0.95rem 1.08rem;
         font-size: 0.92rem;
-        line-height: 1.52;
+        line-height: 1.54;
         color: {palette["text"]};
-        margin-bottom: 1.05rem;
+        margin-bottom: 1.1rem;
       }}
       .qr-meter {{
-        margin-bottom: 0.82rem;
+        margin-bottom: 0.85rem;
       }}
       .qr-meter-head {{
         display: flex;
         justify-content: space-between;
         font-size: 0.88rem;
-        margin-bottom: 0.3rem;
+        margin-bottom: 0.34rem;
         color: {palette["text"]};
       }}
       .qr-meter-track {{
-        height: 9px;
+        height: 10px;
         border-radius: 999px;
         background: {palette["surface_soft"]};
         overflow: hidden;
@@ -785,19 +996,22 @@ _render_html(
         border-radius: 999px;
       }}
       .qr-pause-note {{
-        margin-top: 0.95rem;
-        padding-top: 0.8rem;
+        margin-top: 1rem;
+        padding-top: 0.85rem;
         border-top: 1px solid {palette["border"]};
         font-size: 0.87rem;
         color: {palette["muted"]};
-        line-height: 1.48;
+        line-height: 1.5;
       }}
+
+      /* Mapa e linha do tempo A -> B */
       .qr-timeline-box {{
         background: {palette["surface"]};
-        border: 1px solid {palette["border"]};
-        border-radius: 14px;
-        padding: 0.75rem 1rem;
-        margin-top: 0.65rem;
+        border: 1.5px solid {palette["border"]};
+        border-radius: 18px;
+        padding: 0.88rem 1.1rem;
+        margin-top: 0.7rem;
+        box-shadow: {palette["shadow_sm"]};
       }}
       .qr-timeline-head {{
         display: flex;
@@ -805,19 +1019,31 @@ _render_html(
         justify-content: space-between;
         gap: 0.4rem;
         font-size: 0.86rem;
-        margin-bottom: 0.48rem;
+        margin-bottom: 0.52rem;
         color: {palette["text"]};
+      }}
+      .qr-pin-mini {{
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        color: #FFFFFF;
+        font-size: 0.72rem;
+        font-weight: 800;
+        flex-shrink: 0;
       }}
       .qr-legend {{
         display: flex;
         flex-wrap: wrap;
-        gap: 1rem;
+        gap: 1.05rem;
         background: {palette["surface"]};
         border: 1px solid {palette["border"]};
-        border-radius: 14px;
-        padding: 0.65rem 1rem;
+        border-radius: 16px;
+        padding: 0.7rem 1.05rem;
         margin-top: 0.6rem;
-        font-size: 0.86rem;
+        font-size: 0.85rem;
         color: {palette["text"]};
       }}
       .qr-dot {{
@@ -828,24 +1054,28 @@ _render_html(
         margin-right: 6px;
         vertical-align: middle;
       }}
+
+      /* Cartões das abas */
       .qr-step-card {{
         background: {palette["surface"]};
-        border: 1px solid {palette["border"]};
-        border-left: 4px solid {palette["accent"]};
-        border-radius: 14px;
-        padding: 0.85rem 1.05rem;
-        margin-bottom: 0.65rem;
+        border: 1.5px solid {palette["border"]};
+        border-left: 5px solid {palette["accent"]};
+        border-radius: 16px;
+        padding: 0.92rem 1.12rem;
+        margin-bottom: 0.7rem;
+        box-shadow: {palette["shadow_sm"]};
       }}
       .qr-option-card {{
         background: {palette["surface"]};
         border: 1.5px solid {palette["border"]};
-        border-radius: 16px;
-        padding: 1rem 1.15rem;
-        margin-bottom: 0.75rem;
+        border-radius: 18px;
+        padding: 1.08rem 1.22rem;
+        margin-bottom: 0.8rem;
+        box-shadow: {palette["shadow_sm"]};
       }}
       .qr-option-card.best {{
         border-color: {palette["accent"]};
-        box-shadow: 0 4px 16px rgba(15, 118, 110, 0.09);
+        box-shadow: {palette["shadow"]};
       }}
       .qr-option-head {{
         display: flex;
@@ -857,10 +1087,10 @@ _render_html(
       }}
       .qr-tag {{
         display: inline-block;
-        padding: 0.22rem 0.68rem;
+        padding: 0.25rem 0.75rem;
         border-radius: 999px;
         font-size: 0.78rem;
-        font-weight: 700;
+        font-weight: 800;
       }}
       .qr-tag-best {{
         background: {palette["accent_soft"]};
@@ -873,29 +1103,73 @@ _render_html(
       .qr-meta-row {{
         display: flex;
         flex-wrap: wrap;
-        gap: 0.9rem;
+        gap: 0.95rem;
         font-size: 0.88rem;
         color: {palette["muted"]};
-        margin-top: 0.5rem;
+        margin-top: 0.55rem;
       }}
       .qr-refuge-grid {{
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-        gap: 0.75rem;
+        grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+        gap: 0.8rem;
       }}
       .qr-refuge-card {{
         background: {palette["surface"]};
-        border: 1px solid {palette["border"]};
-        border-radius: 14px;
-        padding: 0.88rem 1rem;
+        border: 1.5px solid {palette["border"]};
+        border-radius: 16px;
+        padding: 0.95rem 1.08rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-breath-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 20px;
+        padding: 1.15rem 1.25rem;
+        margin-bottom: 0.85rem;
+        display: flex;
+        align-items: center;
+        gap: 1.05rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      @keyframes breathCircle {{
+        0%, 100% {{ transform: scale(0.86); opacity: 0.72; }}
+        33% {{ transform: scale(1.1); opacity: 1; }}
+        66% {{ transform: scale(1.1); opacity: 0.95; }}
+      }}
+      .qr-breath-orb {{
+        width: 56px;
+        height: 56px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        background: radial-gradient(circle, {palette["accent_soft"]} 0%, {palette["accent"]} 100%);
+        animation: {breath_anim};
       }}
       .qr-caa-card {{
         background: {palette["surface"]};
         border: 1.5px solid {palette["accent"]};
-        border-radius: 16px;
-        padding: 1rem 1.15rem;
+        border-radius: 18px;
+        padding: 1.02rem 1.18rem;
         margin-bottom: 0.75rem;
+        box-shadow: {palette["shadow_sm"]};
       }}
+      .qr-how-grid {{
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.9rem;
+        margin-top: 0.6rem;
+      }}
+      @media (max-width: 820px) {{
+        .qr-how-grid {{ grid-template-columns: 1fr; }}
+      }}
+      .qr-how-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 18px;
+        padding: 1.1rem 1.2rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+
+      /* Mascote flutuante Nuvem Viva (Nino) */
       @keyframes ninoFloat {{
         0%, 100% {{ transform: translateY(0px) scale(1); }}
         50% {{ transform: translateY(-6px) scale(1.025); }}
@@ -923,40 +1197,42 @@ _render_html(
         background: {palette["surface"]};
         border: 2px solid {palette["accent"]};
         border-radius: 999px;
-        padding: 5px 14px 5px 8px;
-        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+        padding: 5px 15px 5px 9px;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
         user-select: none;
       }}
       .nino-trigger::-webkit-details-marker {{ display: none; }}
       @media (prefers-reduced-motion: reduce) {{
-        .nino-trigger {{ animation: none !important; }}
+        .nino-trigger, .qr-breath-orb {{ animation: none !important; }}
       }}
       .nino-pill-tag {{
+        font-family: "Plus Jakarta Sans", sans-serif;
         font-weight: 800;
         font-size: 0.88rem;
       }}
       .nino-bubble {{
-        max-width: 320px;
+        max-width: 325px;
         background: {palette["surface"]};
         color: {palette["text"]};
         border: 1.5px solid {palette["border"]};
-        border-radius: 18px 18px 4px 18px;
-        padding: 0.92rem 1.02rem;
+        border-radius: 20px 20px 6px 20px;
+        padding: 0.98rem 1.08rem;
         margin-bottom: 10px;
-        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
       }}
       .nino-bubble-title {{
+        font-family: "Plus Jakarta Sans", sans-serif;
         font-weight: 800;
         font-size: 0.84rem;
-        margin-bottom: 0.3rem;
+        margin-bottom: 0.32rem;
       }}
       .nino-bubble-text {{
-        font-size: 0.88rem;
-        line-height: 1.48;
+        font-size: 0.89rem;
+        line-height: 1.5;
         color: {palette["text"]};
       }}
       .nino-bubble-hint {{
-        margin-top: 0.45rem;
+        margin-top: 0.48rem;
         font-size: 0.74rem;
         color: {palette["muted"]};
       }}
@@ -974,7 +1250,7 @@ weights = SensoryWeights(
     distance_weight=round(s_dist / total_w, 3),
 )
 
-current_query_key = (origin_text, dest_text, s_noise, s_crowd, s_glare, s_dist, qaoa_layers)
+current_query_key = ("v4", origin_text, dest_text, s_noise, s_crowd, s_glare, s_dist)
 if calc_btn or st.session_state.get("qrota_key") != current_query_key:
     try:
         with st.spinner("Consultando mapa, clima, ar e trânsito agora..."):
@@ -1079,11 +1355,8 @@ if calc_btn or st.session_state.get("qrota_key") != current_query_key:
 state = st.session_state.get("qrota_state")
 
 # ---------------------------------------------------------------------------
-# Topo limpo com detalhe sazonal e festivo sutil
+# Cabeçalho editorial web com atmosfera sazonal e festiva sutil
 # ---------------------------------------------------------------------------
-if use_seasonal_tint:
-    _render_html('<div class="qr-season-ribbon"></div>')
-
 live_status_text = "Dados ao vivo" if (state and state["weather"].is_live) else "Mapa real conectado"
 season_pill = (
     f'<div class="qr-season-pill">{season_info.icon} {html.escape(season_info.name)}</div>'
@@ -1098,7 +1371,7 @@ festival_pill = (
 
 _render_html(
     f"""
-    <div class="qr-topbar">
+    <div class="qr-hero-header">
       <div>
         <h1 class="qr-brand-title">Seu caminho mais tranquilo</h1>
         <p class="qr-brand-sub">Mapa real, clima, sol, qualidade do ar, estação e seu estado de agora trabalhando juntos para você caminhar com conforto.</p>
@@ -1119,7 +1392,6 @@ if state:
     chosen_idx: int = state["chosen_idx"]
     chosen = evaluations[chosen_idx]
     chosen_seg = chosen.candidate.segments[0]
-    res = state["result"]
     map_selected_idx = min(chosen_idx, len(state["osrm_routes"]) - 1)
 
     rain_note = (
@@ -1133,24 +1405,33 @@ if state:
         else ""
     )
 
-    # 1. Faixa "Agora no seu trajeto"
+    # 1. Faixa "Agora no seu trajeto" em cartões web elevados
     _render_html(
         f"""
         <div class="qr-context-grid">
           <div class="qr-ctx-card">
-            <div class="qr-ctx-kicker">Clima agora • {html.escape(season_info.name)}</div>
-            <div class="qr-ctx-main">{weather.condition_icon} {weather.temperature_c:.0f}°C • {html.escape(weather.condition_label)}</div>
-            <div class="qr-ctx-sub">{html.escape(rain_note)}</div>
+            <div class="qr-ctx-icon">{weather.condition_icon}</div>
+            <div>
+              <div class="qr-ctx-kicker">Clima agora • {html.escape(season_info.name)}</div>
+              <div class="qr-ctx-main">{weather.temperature_c:.0f}°C • {html.escape(weather.condition_label)}</div>
+              <div class="qr-ctx-sub">{html.escape(rain_note)}</div>
+            </div>
           </div>
           <div class="qr-ctx-card">
-            <div class="qr-ctx-kicker">Sol e claridade</div>
-            <div class="qr-ctx-main">{html.escape(traffic.light_label)}</div>
-            <div class="qr-ctx-sub">{html.escape(traffic.light_note)}</div>
+            <div class="qr-ctx-icon">🌤️</div>
+            <div>
+              <div class="qr-ctx-kicker">Sol e claridade</div>
+              <div class="qr-ctx-main">{html.escape(traffic.light_label)}</div>
+              <div class="qr-ctx-sub">{html.escape(traffic.light_note)}</div>
+            </div>
           </div>
           <div class="qr-ctx-card">
-            <div class="qr-ctx-kicker">Trânsito e ar agora</div>
-            <div class="qr-ctx-main">{html.escape(traffic.label)}</div>
-            <div class="qr-ctx-sub">{html.escape(traffic.reason)}</div>
+            <div class="qr-ctx-icon">🌬️</div>
+            <div>
+              <div class="qr-ctx-kicker">Trânsito e ar agora</div>
+              <div class="qr-ctx-main">{html.escape(traffic.label)}</div>
+              <div class="qr-ctx-sub">{html.escape(traffic.reason)}</div>
+            </div>
           </div>
         </div>
         <div class="qr-corr-banner">
@@ -1159,8 +1440,8 @@ if state:
         """
     )
 
-    # 2. Mapa + Cartão principal da rota recomendada
-    col_map, col_card = st.columns([1.55, 1.0], gap="large")
+    # 2. Mapa protagonista + Cartão principal com anel circular de conforto
+    col_map, col_card = st.columns([1.58, 1.0], gap="large")
 
     with col_map:
         map_html = render_leaflet_map(
@@ -1173,7 +1454,7 @@ if state:
             palette,
             show_hotspots=not focus_mode,
         )
-        components.html(map_html, height=460)
+        components.html(map_html, height=475)
 
         _render_html(_timeline_strip_html(chosen.timeline, palette))
 
@@ -1205,9 +1486,14 @@ if state:
         _render_html(
             f"""
             <div class="qr-hero-card">
-              <div class="qr-score-pill">Conforto {chosen.comfort_score}/100 • {html.escape(chosen.comfort_label)}</div>
-              <p class="qr-hero-time">{html.escape(chosen.duration_text)} caminhando</p>
-              <p class="qr-hero-dist">{html.escape(chosen.distance_text)} • {html.escape(chosen.candidate.name)}</p>
+              <div class="qr-hero-top">
+                <div>
+                  <div class="qr-score-pill">{html.escape(chosen.comfort_label)}</div>
+                  <p class="qr-hero-time">{html.escape(chosen.duration_text)} caminhando</p>
+                  <p class="qr-hero-dist">{html.escape(chosen.distance_text)} • {html.escape(chosen.candidate.name)}</p>
+                </div>
+                {_comfort_ring_svg(chosen.comfort_score, palette)}
+              </div>
               <div class="qr-why-box">
                 <strong>Por que este caminho?</strong><br/>
                 {html.escape(why_text)}
@@ -1220,9 +1506,9 @@ if state:
             """
         )
 
-    # 3. Abas limpas para previsibilidade e apoio sem poluir a tela principal
-    _render_html('<div style="height:0.65rem;"></div>')
-    tab_steps, tab_compare, tab_refuges, tab_quantum = st.tabs(
+    # 3. Abas estilo web para previsibilidade e apoio sem poluir a tela principal
+    _render_html('<div style="height:0.85rem;"></div>')
+    tab_steps, tab_compare, tab_refuges, tab_how = st.tabs(
         [
             "Passo a passo tranquilo",
             f"Comparar caminhos ({len(evaluations)})",
@@ -1287,12 +1573,12 @@ if state:
             )
 
     with tab_refuges:
-        col_r1, col_r2 = st.columns([1.3, 1.0], gap="large")
+        col_r1, col_r2 = st.columns([1.28, 1.0], gap="large")
         with col_r1:
             st.markdown("#### Locais reais para descansar no caminho")
             if state["refuges"]:
                 cards = "".join(
-                    f'<div class="qr-refuge-card"><div style="font-weight:700; color:{palette["text"]}; margin-bottom:0.2rem;">{html.escape(r["name"])}</div><div style="font-size:0.84rem; color:{palette["accent"]}; font-weight:600;">{html.escape(r["kind"])}</div></div>'
+                    f'<div class="qr-refuge-card"><div style="font-weight:700; color:{palette["text"]}; margin-bottom:0.2rem;">{html.escape(r["name"])}</div><div style="font-size:0.84rem; color:{palette["accent"]}; font-weight:700;">{html.escape(r["kind"])}</div></div>'
                     for r in state["refuges"]
                 )
                 _render_html(f'<div class="qr-refuge-grid">{cards}</div>')
@@ -1301,12 +1587,14 @@ if state:
 
         with col_r2:
             st.markdown("#### Modo Pausa & Cartões rápidos (CAA)")
-            st.caption("Se o ambiente ficar cansativo, respire no ritmo 4–4–4 ou mostre um cartão na tela.")
             _render_html(
                 """
-                <div class="qr-why-box">
-                  <strong>Respiração guiada (4–4–4):</strong><br/>
-                  Inspire devagar contando até <strong>4</strong> • Segure por <strong>4</strong> • Solte o ar contando até <strong>4</strong>.
+                <div class="qr-breath-card">
+                  <div class="qr-breath-orb" aria-hidden="true"></div>
+                  <div>
+                    <strong style="font-size:0.96rem;">Respiração guiada (4–4–4)</strong><br/>
+                    <span style="font-size:0.87rem;">Inspire devagar contando até <strong>4</strong> • Segure por <strong>4</strong> • Solte o ar contando até <strong>4</strong>.</span>
+                  </div>
                 </div>
                 """
             )
@@ -1314,24 +1602,36 @@ if state:
                 _render_html(
                     f"""
                     <div class="qr-caa-card">
-                      <div style="font-weight:700; font-size:1rem; color:{palette['text']};">{html.escape(title_caa)}</div>
-                      <div style="font-size:0.88rem; color:{palette['muted']}; margin-top:0.2rem;">{html.escape(body_caa)}</div>
+                      <div style="font-weight:700; font-size:0.98rem; color:{palette['text']};">{html.escape(title_caa)}</div>
+                      <div style="font-size:0.87rem; color:{palette['muted']}; margin-top:0.22rem;">{html.escape(body_caa)}</div>
                     </div>
                     """
                 )
 
-    with tab_quantum:
-        st.markdown(
+    with tab_how:
+        _render_html(
             """
-            O QRota combina várias informações da cidade em tempo real, nos bastidores, para sugerir o caminho mais gentil para você:
-
-            1. **Mapa real da cidade:** encontramos trajetos reais a pé e identificamos praças, parques, bibliotecas e pontos mais movimentados.
-            2. **Clima, luz e ritmo das ruas agora:** cruzamos temperatura, chuva, sol forte, qualidade do ar, horário do dia e época do ano para prever onde está mais calmo.
-            3. **O seu momento:** usamos o que você marcou em **Como você está agora** e no seu perfil para priorizar silêncio, sombra, menos multidão ou agilidade.
+            <div class="qr-how-grid">
+              <div class="qr-how-card">
+                <div style="font-size:1.35rem; margin-bottom:0.35rem;">🗺️</div>
+                <strong>1. Mapa real da cidade</strong>
+                <p style="font-size:0.88rem; margin:0.35rem 0 0 0; line-height:1.48;">Encontramos trajetos reais a pé e localizamos praças, parques, bibliotecas e pontos mais movimentados.</p>
+              </div>
+              <div class="qr-how-card">
+                <div style="font-size:1.35rem; margin-bottom:0.35rem;">⛅</div>
+                <strong>2. Clima e ritmo das ruas</strong>
+                <p style="font-size:0.88rem; margin:0.35rem 0 0 0; line-height:1.48;">Cruzamos temperatura, chuva, sol forte, qualidade do ar, horário do dia e época do ano para prever onde está mais calmo.</p>
+              </div>
+              <div class="qr-how-card">
+                <div style="font-size:1.35rem; margin-bottom:0.35rem;">☁️</div>
+                <strong>3. O seu momento</strong>
+                <p style="font-size:0.88rem; margin:0.35rem 0 0 0; line-height:1.48;">Usamos o que você marcou em Como você está agora e no seu perfil para priorizar silêncio, sombra, menos multidão ou agilidade.</p>
+              </div>
+            </div>
             """
         )
         st.caption(
-            "Tudo isso é calculado automaticamente em segundos nos bastidores, para que a tela fique leve e fácil de usar."
+            "Todo o cálculo acontece automaticamente em segundos nos bastidores, mantendo a tela leve e fácil de usar."
         )
 
     # Mascote flutuante Nuvem Viva (Nino) conectando perfil, emoção, clima, estação e festividade
