@@ -16,6 +16,8 @@ def build_app_css(
     palette.setdefault("soft", palette.get("surface_soft", "#E6F0EE"))
     palette.setdefault("card", palette.get("surface", "#FFFFFF"))
     palette.setdefault("on_accent", "#0B1F1E" if palette.get("is_dark") else "#FFFFFF")
+    palette.setdefault("lavender_soft", "#241E36" if palette.get("is_dark") else "#EFEAF8")
+    palette.setdefault("lavender_text", "#D6CCF0" if palette.get("is_dark") else "#4C3F6B")
     return f"""
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap');
@@ -1187,6 +1189,7 @@ def build_app_css(
         }}
       }}
 
+
       /* Popovers compactos (barra superior e filtros do mapa) */
       div[data-testid="stPopover"] > button {{
         border-radius: 999px !important;
@@ -1261,6 +1264,81 @@ def build_app_css(
         padding: 0.95rem 1.1rem;
         margin: 0.7rem 0;
         box-shadow: {palette["shadow_sm"]};
+      }}
+
+      /* GoSkip-inspired calm spatial UI additions */
+      .qr-layers-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 16px;
+        padding: 0.55rem 0.85rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-pause-pill {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        background: {palette["lavender_soft"]};
+        color: {palette["lavender_text"]};
+        border-radius: 999px;
+        padding: 0.32rem 0.9rem;
+        font-size: 0.8rem;
+        font-weight: 700;
+      }}
+      .qr-report-btn-wrap .stButton > button,
+      div[data-testid="stVerticalBlock"]:has(> .element-container .qr-report-anchor) .stButton > button {{
+        background: {palette["warn"]} !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        border-radius: 999px !important;
+        box-shadow: 0 6px 16px rgba(217, 119, 6, 0.28) !important;
+        font-weight: 700 !important;
+      }}
+      div[data-testid="stVerticalBlock"]:has(> .element-container .qr-report-anchor) .stButton > button:hover {{
+        filter: brightness(1.06);
+      }}
+      .nino-bubble {{
+        max-width: min(330px, calc(100vw - 36px));
+        background: {palette["surface"]};
+        color: {palette["text"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 22px;
+        padding: 1rem 1.08rem;
+        margin-bottom: 10px;
+        box-shadow: 0 16px 38px rgba(15, 23, 42, 0.16);
+      }}
+      .nino-msg-box {{
+        background: {palette["accent_soft"]};
+        border: 1px solid {palette["border"]};
+        border-radius: 14px;
+        padding: 0.72rem 0.85rem;
+        font-size: 0.86rem;
+        line-height: 1.48;
+        color: {palette["text"]};
+        margin: 0.55rem 0 0.7rem 0;
+      }}
+      .nino-pause-link {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        text-decoration: none !important;
+        background: {palette["lavender_soft"]};
+        color: {palette["lavender_text"]} !important;
+        border: 1px solid {palette["border"]};
+        border-radius: 14px;
+        padding: 0.65rem 0.9rem;
+        font-weight: 700;
+        font-size: 0.86rem;
+        margin-bottom: 0.55rem;
+      }}
+      .nino-pause-link:hover {{
+        filter: brightness(0.97);
+      }}
+      .qr-modal-sec-lbl {{
+        font-size: 0.84rem;
+        font-weight: 700;
+        color: {palette["text"]};
+        margin: 0.55rem 0 0.2rem 0;
       }}
     </style>
     """

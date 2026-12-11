@@ -45,6 +45,8 @@ if "pending_profile_name" in st.session_state:
     st.session_state["profile_name"] = st.session_state.pop("pending_profile_name")
 if "pending_emotion_key" in st.session_state:
     st.session_state["emotion_key"] = st.session_state.pop("pending_emotion_key")
+if "pending_theme_choice" in st.session_state:
+    st.session_state["theme_choice"] = st.session_state.pop("pending_theme_choice")
 st.session_state.setdefault("last_preset", "Recife: Marco Zero → Parque da Jaqueira")
 
 st.session_state.setdefault("map_expanded", False)
@@ -57,6 +59,8 @@ st.session_state.setdefault("sky_loaded_once", False)
 st.session_state.setdefault("marked_places", [])
 st.session_state.setdefault("auth_entered", False)
 st.session_state.setdefault("show_city_suggestions", True)
+st.session_state.setdefault("show_calm_zones", True)
+st.session_state.setdefault("show_overload_zones", True)
 st.session_state.setdefault("walk_checkin_dismissed", False)
 
 
@@ -366,12 +370,12 @@ if not st.session_state.get("auth_entered", False):
     st.stop()
 
 # ---------------------------------------------------------------------------
-# Barra superior limpa e equilibrada (6 colunas + popover de Ajustes)
+# Barra superior inspirada no protótipo de baixo estímulo (QRota + atalhos rápidos)
 # ---------------------------------------------------------------------------
 with st.container(border=True):
     st.markdown('<span class="qr-topnav-anchor"></span>', unsafe_allow_html=True)
-    nav_brand, nav_1, nav_2, nav_pausa, nav_3, nav_menu = st.columns(
-        [1.95, 0.95, 1.15, 0.85, 0.95, 1.05], gap="small"
+    nav_brand, nav_map, nav_loc, nav_ceu, nav_pausa, nav_dark, nav_focus, nav_font, nav_menu = st.columns(
+        [1.85, 0.72, 0.76, 0.88, 1.02, 0.38, 0.38, 0.42, 0.75], gap="small"
     )
     with nav_brand:
         _render_html(
@@ -379,16 +383,16 @@ with st.container(border=True):
             <div class="qr-topnav-brand">
               <div>{_qrota_logo_svg(palette)}</div>
               <div>
-                <div class="qr-topnav-title">QRota</div>
-                <div class="qr-topnav-sub">Navegação Sensorial</div>
+                <div class="qr-topnav-title" style="color:{palette['accent']};">QRota</div>
+                <div class="qr-topnav-sub">Navegação de Baixo Estímulo</div>
               </div>
             </div>
             """
         )
     _cur_view = st.session_state["active_view"]
-    with nav_1:
+    with nav_map:
         if st.button(
-            "Planejar",
+            "🗺️ Mapa",
             type="primary" if _cur_view == "planejar" else "secondary",
             use_container_width=True,
             key="nav_planejar",
@@ -397,9 +401,9 @@ with st.container(border=True):
             st.session_state["walking_mode"] = False
             st.session_state["return_to_walking"] = False
             st.rerun()
-    with nav_2:
+    with nav_loc:
         if st.button(
-            "Locais & Espaços",
+            "📍 Locais",
             type="primary" if _cur_view == "locais" else "secondary",
             use_container_width=True,
             key="nav_locais",
@@ -408,19 +412,9 @@ with st.container(border=True):
             st.session_state["walking_mode"] = False
             st.session_state["return_to_walking"] = False
             st.rerun()
-    with nav_pausa:
+    with nav_ceu:
         if st.button(
-            "Pausa",
-            type="primary" if _cur_view == "pausa" else "secondary",
-            use_container_width=True,
-            key="nav_pausa",
-        ):
-            st.session_state["return_to_walking"] = bool(st.session_state.get("walking_mode", False))
-            st.session_state["active_view"] = "pausa"
-            st.rerun()
-    with nav_3:
-        if st.button(
-            "Meu Céu",
+            "☁️ Meu Céu",
             type="primary" if _cur_view == "ritmo" else "secondary",
             use_container_width=True,
             key="nav_ritmo",
@@ -429,29 +423,53 @@ with st.container(border=True):
             st.session_state["walking_mode"] = False
             st.session_state["return_to_walking"] = False
             st.rerun()
+    with nav_pausa:
+        if st.button(
+            "☕ Modo Pausa",
+            type="primary" if _cur_view == "pausa" else "secondary",
+            use_container_width=True,
+            key="nav_pausa",
+        ):
+            st.session_state["return_to_walking"] = bool(st.session_state.get("walking_mode", False))
+            st.session_state["active_view"] = "pausa"
+            st.rerun()
+    with nav_dark:
+        _is_dark_now = bool(palette.get("is_dark", False))
+        if st.button(
+            "☀️" if _is_dark_now else "🌙",
+            use_container_width=True,
+            key="top_toggle_dark",
+            help="Alternar entre modo claro e escuro",
+        ):
+            st.session_state["pending_theme_choice"] = "Jardim & Brisa" if _is_dark_now else "Noturno Aconchegante"
+            st.rerun()
+    with nav_focus:
+        if st.button(
+            "👁️" if not focus_mode else "🧘",
+            type="primary" if focus_mode else "secondary",
+            use_container_width=True,
+            key="top_toggle_foco",
+            help="Alternar Modo Foco (baixíssimo estímulo visual)",
+        ):
+            st.session_state["focus_mode"] = not focus_mode
+            st.toast("Modo Foco ativado — menos estímulos visuais 🧘" if not focus_mode else "Modo Foco desativado")
+            st.rerun()
+    with nav_font:
+        if st.button(
+            "1.2x" if large_font else "1x",
+            type="primary" if large_font else "secondary",
+            use_container_width=True,
+            key="top_toggle_txt",
+            help="Ampliar ou restaurar tamanho do texto",
+        ):
+            st.session_state["large_font"] = not large_font
+            st.toast("Texto ampliado ativado (1.2x) 🔎" if not large_font else "Tamanho inicial do texto restaurado")
+            st.rerun()
     with nav_menu:
         _acc_slug = st.session_state.get("sky_slug", "")
-        _menu_lbl = f"⚙️ @{_acc_slug[:8]}" if _acc_slug else "⚙️ Ajustes"
+        _menu_lbl = f"@{_acc_slug[:7]}" if _acc_slug else "⚙️"
         with st.popover(_menu_lbl, use_container_width=True):
-            st.caption("Conforto, conta e informações")
-            if st.button(
-                "🧘 Modo Foco: Ligado ✓" if focus_mode else "🧘 Ativar Modo Foco",
-                type="primary" if focus_mode else "secondary",
-                use_container_width=True,
-                key="top_toggle_foco",
-            ):
-                st.session_state["focus_mode"] = not focus_mode
-                st.toast("Modo Foco ativado — menos estímulos visuais 🧘" if not focus_mode else "Modo Foco desativado")
-                st.rerun()
-            if st.button(
-                "A+ Texto ampliado ✓" if large_font else "A+ Ampliar texto",
-                type="primary" if large_font else "secondary",
-                use_container_width=True,
-                key="top_toggle_txt",
-            ):
-                st.session_state["large_font"] = not large_font
-                st.toast("Texto ampliado ativado (A+) 🔎" if not large_font else "Tamanho inicial do texto restaurado")
-                st.rerun()
+            st.caption("Conta e informações")
             if st.button(
                 "ℹ️ Como funciona",
                 type="primary" if _cur_view == "como" else "secondary",
