@@ -815,14 +815,146 @@ def build_app_css(
         font-size: 0.73rem;
         color: {palette["muted"]};
       }}
-      /* Tela de Login direta estilo Dontpad */
-      .qr-login-card {{
-        background: {palette["surface"]};
+      /* Tela de Login full-viewport split-screen estilo Dontpad */
+      [data-testid="stMainBlockContainer"]:has(.qr-login-shell-anchor),
+      section.main .block-container:has(.qr-login-shell-anchor),
+      .block-container:has(.qr-login-shell-anchor) {{
+        min-height: 92vh !important;
+        max-width: 1260px !important;
+        margin: 0 auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        padding: 2rem 2.5rem !important;
+      }}
+      div[data-testid="stHorizontalBlock"]:has(.qr-login-hero) {{
+        align-items: center !important;
+      }}
+      .qr-login-hero {{
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(145deg, {palette["accent_soft"]} 0%, {palette["surface"]} 100%);
         border: 1.5px solid {palette["border"]};
-        border-radius: 26px;
-        padding: 1.75rem 1.8rem 1.5rem 1.8rem;
+        border-radius: 28px;
+        padding: 2.4rem 2.5rem;
         box-shadow: {palette["shadow"]};
-        margin-bottom: 1rem;
+      }}
+      .qr-login-hero-bg {{
+        position: absolute;
+        right: -36px;
+        bottom: -36px;
+        width: 240px;
+        height: 240px;
+        opacity: 0.14;
+        pointer-events: none;
+      }}
+      .qr-login-brand-row {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.7rem;
+        background: {palette["surface"]};
+        border: 1px solid {palette["border"]};
+        border-radius: 999px;
+        padding: 0.4rem 0.95rem 0.4rem 0.55rem;
+        margin-bottom: 1.35rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-login-hero-title {{
+        font-size: 2.05rem;
+        font-weight: 800;
+        color: {palette["text"]};
+        line-height: 1.18;
+        letter-spacing: -0.02em;
+        margin: 0 0 0.85rem 0;
+      }}
+      .qr-login-hero-sub {{
+        font-size: 0.98rem;
+        color: {palette["muted"]};
+        line-height: 1.6;
+        margin: 0 0 1.65rem 0;
+        max-width: 52ch;
+      }}
+      .qr-login-feature-list {{
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+      }}
+      .qr-login-feature-item {{
+        display: flex;
+        align-items: flex-start;
+        gap: 0.85rem;
+        background: {palette["surface"]};
+        border: 1px solid {palette["border"]};
+        border-radius: 18px;
+        padding: 0.85rem 1rem;
+      }}
+      .qr-login-feature-ico {{
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        background: {palette["accent_soft"]};
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        flex-shrink: 0;
+      }}
+      .qr-login-feature-title {{
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: {palette["text"]};
+        line-height: 1.25;
+        margin-bottom: 0.16rem;
+      }}
+      .qr-login-feature-desc {{
+        font-size: 0.82rem;
+        color: {palette["muted"]};
+        line-height: 1.42;
+      }}
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-login-form-anchor) {{
+        background: {palette["surface"]} !important;
+        border: 1.5px solid {palette["border"]} !important;
+        border-radius: 28px !important;
+        padding: 2.1rem 2.1rem 1.85rem 2.1rem !important;
+        box-shadow: {palette["shadow"]} !important;
+      }}
+      .qr-login-form-title {{
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: {palette["text"]};
+        line-height: 1.2;
+        margin-bottom: 0.35rem;
+      }}
+      .qr-login-form-sub {{
+        font-size: 0.9rem;
+        color: {palette["muted"]};
+        line-height: 1.5;
+        margin-bottom: 1.15rem;
+      }}
+      .qr-login-divider {{
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin: 0.55rem 0 0.55rem 0;
+        color: {palette["muted"]};
+        font-size: 0.8rem;
+        font-weight: 600;
+      }}
+      .qr-login-divider::before,
+      .qr-login-divider::after {{
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: {palette["border"]};
+      }}
+      .qr-login-footnote {{
+        margin-top: 1.1rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid {palette["border"]};
+        font-size: 0.8rem;
+        color: {palette["muted"]};
+        text-align: center;
+        line-height: 1.45;
       }}
       .qr-login-url-pill {{
         display: inline-flex;
@@ -832,10 +964,25 @@ def build_app_css(
         color: {palette["accent"]};
         border: 1px solid {palette["border"]};
         border-radius: 999px;
-        padding: 0.32rem 0.8rem;
-        font-size: 0.84rem;
+        padding: 0.34rem 0.85rem;
+        font-size: 0.83rem;
         font-weight: 700;
         margin-top: 0.35rem;
+        word-break: break-all;
+      }}
+      @media (max-width: 900px) {{
+        [data-testid="stMainBlockContainer"]:has(.qr-login-shell-anchor),
+        section.main .block-container:has(.qr-login-shell-anchor),
+        .block-container:has(.qr-login-shell-anchor) {{
+          min-height: auto !important;
+          padding: 1.2rem 1rem !important;
+        }}
+        .qr-login-hero {{
+          padding: 1.5rem 1.4rem;
+        }}
+        .qr-login-hero-title {{
+          font-size: 1.55rem;
+        }}
       }}
       /* Cartões de Espaços Marcados (Sobrecarga / Ajuda) */
       .qr-space-card {{
