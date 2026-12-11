@@ -262,7 +262,7 @@ def _timeline_strip_html(timeline: Tuple[RouteStepCue, ...], palette: Dict[str, 
     bars = []
     for cue in timeline:
         flex = max(8, int(round((cue.distance_m / total_d) * 100)))
-        title = html.escape(f"{cue.street_name} ({cue.distance_m} m) — {cue.level_label}")
+        title = html.escape(f"{cue.street_name} ({cue.distance_m} m), {cue.level_label}")
         bars.append(
             f'<div title="{title}" style="flex:{flex}; height:10px; background:{color_map[cue.level]}; border-radius:999px;"></div>'
         )

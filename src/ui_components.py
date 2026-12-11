@@ -453,9 +453,9 @@ def _interactive_pause_studio_html(
         <div class="sub">Toque no Nino para interagir • escolha o ritmo mais confortável para você</div>
 
         <div class="rhythm-row">
-          <button class="rhythm-btn active" data-r="4,4,4">Calma 4–4–4</button>
-          <button class="rhythm-btn" data-r="4,7,8">Relaxar 4–7–8</button>
-          <button class="rhythm-btn" data-r="3,3,3">Suave 3–3–3</button>
+          <button class="rhythm-btn active" data-r="4,4,4">Calma 4-4-4</button>
+          <button class="rhythm-btn" data-r="4,7,8">Relaxar 4-7-8</button>
+          <button class="rhythm-btn" data-r="3,3,3">Suave 3-3-3</button>
         </div>
 
         <div id="stage" class="stage inhale" title="Toque no Nino para um carinho">
@@ -582,7 +582,7 @@ def _interactive_pause_studio_html(
 
         const cheers = [
           'Você está indo muito bem 🌿',
-          'Sem pressa — seu tempo importa ☁️',
+          'Sem pressa, seu tempo importa ☁️',
           'Cada respiração deixa o caminho mais leve 💚',
           'Estou aqui com você, respire tranquilo ✨'
         ];
