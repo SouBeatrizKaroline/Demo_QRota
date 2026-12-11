@@ -12,7 +12,7 @@ from datetime import datetime
 import json
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .graph_qubo import CandidateRoute, UrbanSegment
 
@@ -126,6 +126,8 @@ class RouteEvaluation:
     major_road_pct: int
     short_reason: str
     timeline: Tuple[RouteStepCue, ...] = ()
+    personal_overloads: Tuple[str, ...] = ()
+    personal_helps: Tuple[str, ...] = ()
 
 
 def format_km_pt(km: float) -> str:
@@ -500,8 +502,9 @@ def evaluate_osrm_route(
     weather: RealtimeWeather,
     traffic: TrafficContext,
     transport_mode: str = "caminhada",
+    marked_places: Optional[List[Dict[str, Any]]] = None,
 ) -> RouteEvaluation:
-    """Correlaciona geometria OSRM + refúgios + pontos de trânsito + clima/ar em tempo real."""
+    """Correlaciona geometria OSRM + refúgios + pontos de trânsito + espaços marcados + clima/ar."""
     distance_m = int(round(float(osrm_route.get("distance", 1000.0))))
     mode_cfg = TRANSPORT_MODES.get(transport_mode, TRANSPORT_MODES["caminhada"])
     speed_m_per_min = mode_cfg[2]
@@ -542,6 +545,38 @@ def evaluate_osrm_route(
         if any(abs(lat - h["lat"]) < 0.0018 and abs(lon - h["lon"]) < 0.0018 for lon, lat in sampled):
             nearby_hotspots += 1
 
+    personal_overloads: List[str] = []
+    personal_helps: List[str] = []
+    ov_noise_add = 0.0
+    ov_crowd_add = 0.0
+    ov_glare_add = 0.0
+    ov_score_penalty = 0.0
+    help_score_bonus = 0.0
+
+    for mp in (marked_places or []):
+        mp_lat = mp.get("lat")
+        mp_lon = mp.get("lon")
+        if mp_lat is None or mp_lon is None:
+            continue
+        try:
+            f_lat, f_lon = float(mp_lat), float(mp_lon)
+        except (TypeError, ValueError):
+            continue
+        # ~300 m ao redor do trajeto amostrado
+        if any(abs(lat - f_lat) < 0.0028 and abs(lon - f_lon) < 0.0028 for lon, lat in sampled):
+            mp_name = str(mp.get("name") or "Espaço marcado").strip()
+            if mp.get("kind") == "sobrecarga":
+                personal_overloads.append(mp_name)
+                reasons_low = " ".join(str(x).lower() for x in (mp.get("reasons") or []))
+                ov_noise_add += 6.5 if any(k in reasons_low for k in ("barulho", "obra", "sirene")) else 4.5
+                ov_crowd_add += 0.16 if any(k in reasons_low for k in ("gente", "aglomera", "fila")) else 0.12
+                ov_glare_add += 0.16 if any(k in reasons_low for k in ("luz", "sol")) else 0.08
+                ov_score_penalty += 12.0
+            else:
+                personal_helps.append(mp_name)
+                nearby_refuges += 1
+                help_score_bonus += 5.0
+
     has_refuge = nearby_refuges > 0
     hotspot_factor = min(1.0, nearby_hotspots / 8.0)
 
@@ -549,27 +584,28 @@ def evaluate_osrm_route(
     rain_noise = 3.5 if weather.precipitation_mm >= 0.2 else 0.0
     base_noise = 46.5 + 26.0 * ratio_major + 9.0 * hotspot_factor + wind_penalty + rain_noise
     noise_db = round(
-        max(42.0, min(88.0, base_noise * (0.86 + 0.14 * traffic.multiplier) - (4.5 if has_refuge else 0.0))),
+        max(42.0, min(90.0, base_noise * (0.86 + 0.14 * traffic.multiplier) - (4.5 if has_refuge else 0.0) + min(18.0, ov_noise_add))),
         1,
     )
 
     aqi_bump = 0.06 if (weather.us_aqi > 75 and ratio_major > 0.25) else 0.0
     raw_crowd = (0.16 + 0.48 * ratio_major + 0.24 * hotspot_factor + aqi_bump) * traffic.multiplier
-    crowd_index = round(max(0.08, min(0.98, raw_crowd - (0.06 if has_refuge else 0.0))), 2)
+    crowd_index = round(max(0.08, min(0.98, raw_crowd - (0.06 if has_refuge else 0.0) + min(0.36, ov_crowd_add))), 2)
 
     if not weather.is_day:
-        glare_index = round(max(0.10, min(0.82, 0.15 + 0.45 * ratio_major + 0.15 * hotspot_factor)), 2)
+        glare_index = round(max(0.10, min(0.92, 0.15 + 0.45 * ratio_major + 0.15 * hotspot_factor + min(0.28, ov_glare_add))), 2)
     else:
         sun_factor = max(0.25, 1.0 - (weather.cloud_cover_pct / 130.0))
         uv_boost = min(0.32, weather.uv_index * 0.035)
         shade_relief = min(0.22, nearby_refuges * 0.06)
-        raw_glare = (0.20 + 0.36 * ratio_major) * sun_factor + uv_boost - shade_relief
+        raw_glare = (0.20 + 0.36 * ratio_major) * sun_factor + uv_boost - shade_relief + min(0.28, ov_glare_add)
         glare_index = round(max(0.10, min(0.96, raw_glare)), 2)
 
     noise_norm = max(0.0, min(1.0, (noise_db - 42.0) / 44.0))
     penalty = 0.42 * noise_norm + 0.34 * crowd_index + 0.24 * glare_index
     bonus = min(0.14, nearby_refuges * 0.04)
-    comfort_score = int(round(max(18.0, min(97.0, (1.0 - penalty + bonus) * 100.0))))
+    raw_score = (1.0 - penalty + bonus) * 100.0 - min(28.0, ov_score_penalty) + min(10.0, help_score_bonus)
+    comfort_score = int(round(max(12.0, min(97.0, raw_score))))
 
     segment = UrbanSegment(
         segment_id=f"SEG-{idx + 1}",
@@ -597,6 +633,10 @@ def evaluate_osrm_route(
         reasons.append(f"tem {nearby_refuges} {plural} por perto")
     if nearby_hotspots >= 5:
         reasons.append(f"passa por {nearby_hotspots} cruzamentos ou paradas")
+    if personal_overloads:
+        reasons.append(f"passa perto de espaço marcado como sobrecarga ({personal_overloads[0]})")
+    if personal_helps:
+        reasons.append(f"passa perto do seu espaço de apoio ({personal_helps[0]})")
 
     dist_km = round(distance_m / 1000.0, 2)
     return RouteEvaluation(
@@ -615,6 +655,8 @@ def evaluate_osrm_route(
         major_road_pct=int(round(ratio_major * 100)),
         short_reason=", ".join(reasons).capitalize() + ".",
         timeline=build_route_timeline(osrm_route, traffic),
+        personal_overloads=tuple(personal_overloads),
+        personal_helps=tuple(personal_helps),
     )
 
 
@@ -647,6 +689,15 @@ def explain_recommendation(
             parts.append("É a opção mais equilibrada entre calma, distância e previsibilidade agora.")
     else:
         parts.append("É o trajeto mais equilibrado encontrado neste momento.")
+
+    if chosen.personal_overloads:
+        parts.insert(0, f"Atenção: este trajeto passa perto de {chosen.personal_overloads[0]}, marcado por você como sobrecarga.")
+    else:
+        avoided_ov = [name for e in others for name in getattr(e, "personal_overloads", ())]
+        if avoided_ov:
+            parts.insert(0, f"Evitamos {avoided_ov[0]}, marcado por você como sobrecarga.")
+    if chosen.personal_helps:
+        parts.append(f"Passa perto do seu espaço de apoio: {chosen.personal_helps[0]}.")
 
     if chosen.nearby_refuges > 0:
         word = "lugar para descansar" if chosen.nearby_refuges == 1 else "lugares para descansar"
