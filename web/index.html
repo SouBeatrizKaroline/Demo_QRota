@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="calm" data-font="100">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QRota | Roteamento Urbano com Protecao Sensorial (QAOA)</title>
+  <style>
+    :root { --bg:#f3f6f4; --card:#fff; --sub:#e9f0ed; --txt:#182220; --mut:#4b5b57; --bd:#d5e0dc; --acc:#0f766e; }
+    [data-theme="night"] { --bg:#111817; --card:#1a2422; --sub:#23312e; --txt:#eef5f3; --mut:#b5c7c2; --bd:#2f423e; --acc:#2dd4bf; }
+    [data-theme="contrast"] { --bg:#000; --card:#0a0a0a; --sub:#141414; --txt:#fff; --mut:#f5f5f5; --bd:#fff; --acc:#ffea00; }
+    [data-font="120"] { font-size:120%; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--txt); line-height:1.5; }
+    .wrap { max-width:980px; margin:0 auto; padding:18px; }
+    .bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+    .pill { border:1.5px solid var(--bd); background:var(--sub); color:var(--txt); border-radius:999px; padding:6px 12px; font-weight:600; cursor:pointer; }
+    .pill.on { background:var(--acc); color:#091110; border-color:var(--acc); }
+    .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:20px; margin-bottom:16px; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media (max-width:720px){ .grid { grid-template-columns:1fr; } }
+    .kpi { background:var(--sub); padding:12px; border-radius:10px; }
+    .kpi strong { display:block; font-size:1.25rem; color:var(--acc); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar" role="group" aria-label="Barra de conforto sensorial">
+      <button class="pill on" onclick="setTheme('calm',this)">Modo Calmo</button>
+      <button class="pill" onclick="setTheme('contrast',this)">Alto Contraste WCAG AAA</button>
+      <button class="pill" onclick="setTheme('night',this)">Modo Noturno</button>
+      <button class="pill" onclick="toggleFont(this)">Fonte 120%</button>
+    </div>
+    <div class="card">
+      <h1>QRota: Roteamento Urbano Calmo (IBM Qiskit / QAOA)</h1>
+      <p style="color:var(--mut)">Comparativo direto entre a rota mais curta (alto estimulo) e a rota selecionada pelo motor QUBO/QAOA com menor ruido, menor aglomeracao e refugios silenciosos no trajeto.</p>
+      <svg viewBox="0 0 680 220" width="100%" role="img" aria-label="Mapa comparativo entre rota curta e QRota calma">
+        <rect x="0" y="0" width="680" height="220" rx="12" fill="var(--sub)"/>
+        <path d="M 70 110 L 610 110" stroke="#b91c1c" stroke-width="5" stroke-dasharray="8 6" fill="none"/>
+        <path d="M 70 110 Q 340 20 610 110" stroke="var(--acc)" stroke-width="6" fill="none"/>
+        <circle cx="70" cy="110" r="10" fill="var(--txt)"/><text x="45" y="138" font-size="12" fill="var(--txt)">Estacao</text>
+        <circle cx="340" cy="65" r="9" fill="var(--acc)"/><text x="275" y="45" font-size="12" fill="var(--txt)">Refugio Calmo (47 dB)</text>
+        <circle cx="610" cy="110" r="10" fill="var(--txt)"/><text x="560" y="138" font-size="12" fill="var(--txt)">Trabalho</text>
+        <text x="245" y="132" font-size="12" fill="#b91c1c">Av. Principal: 80,5 dB | 88% lotacao</text>
+      </svg>
+      <div class="grid" style="margin-top:14px">
+        <div class="kpi"><span>Rota recomendada (QAOA)</span><strong>R3: Parque Linear (47 dB)</strong><span>2 refugios silenciosos | 1.000 m</span></div>
+        <div class="kpi"><span>Reducao de custo sensorial</span><strong>94,4% menos sobrecarga</strong><span>Comparada a Av. Principal (800 m)</span></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    function setTheme(t,btn){ document.documentElement.dataset.theme=t; document.querySelectorAll('.pill').forEach((b,i)=>{ if(i<3) b.classList.remove('on'); }); btn.classList.add('on'); }
+    function toggleFont(btn){ const big=document.documentElement.dataset.font==='120'; document.documentElement.dataset.font=big?'100':'120'; btn.classList.toggle('on',!big); }
+  </script>
+</body>
+</html>
