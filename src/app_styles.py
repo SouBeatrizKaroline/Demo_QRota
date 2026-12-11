@@ -1016,5 +1016,173 @@ def build_app_css(
         font-weight: 600;
         margin: 0.22rem 0.25rem 0 0;
       }}
+
+      /* ===== Limpeza Visual Web & Mobile (Baixa Carga Cognitiva) ===== */
+
+      /* Barra superior mais leve e discreta (sem excesso de bordas) */
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) {{
+        padding: 0.42rem 0.72rem !important;
+        margin-bottom: 0.7rem !important;
+      }}
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) .stButton > button {{
+        min-height: 2.1rem !important;
+        padding: 0.28rem 0.55rem !important;
+        font-size: 0.82rem !important;
+        border-radius: 999px !important;
+        border-color: transparent !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }}
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) .stButton > button:hover {{
+        background-color: {palette["surface_soft"]} !important;
+        border-color: transparent !important;
+      }}
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) .stButton > button[kind="primary"] {{
+        background: {palette["accent_soft"]} !important;
+        color: {palette["accent"]} !important;
+        border: 1px solid {palette["accent"]} !important;
+        box-shadow: none !important;
+      }}
+
+      /* Cartão de planejamento: pílulas suaves e compactas em vez de botões pesados */
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) {{
+        padding: 0.85rem 1rem 0.9rem 1rem !important;
+        margin-bottom: 0.7rem !important;
+      }}
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) div[data-testid="stVerticalBlock"] {{
+        gap: 0.45rem !important;
+      }}
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) .stButton > button {{
+        min-height: 2.1rem !important;
+        padding: 0.28rem 0.62rem !important;
+        font-size: 0.82rem !important;
+        font-weight: 500 !important;
+        border-radius: 999px !important;
+        background-color: {palette["surface_soft"]} !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }}
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) .stButton > button:hover {{
+        border-color: {palette["accent"]} !important;
+        background-color: {palette["accent_soft"]} !important;
+      }}
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) .stButton > button[kind="primary"] {{
+        background: {palette["accent"]} !important;
+        color: #FFFFFF !important;
+        font-weight: 600 !important;
+        box-shadow: 0 3px 10px rgba(26, 94, 78, 0.16) !important;
+      }}
+
+      /* Pílulas de contexto mais leves acima do mapa */
+      .qr-ctx-pill {{
+        padding: 0.28rem 0.66rem;
+        font-size: 0.76rem;
+        background: {palette["surface_soft"]};
+        border: 1px solid transparent;
+        box-shadow: none;
+        white-space: nowrap;
+      }}
+      .qr-legend {{
+        gap: 0.65rem;
+        padding: 0.48rem 0.8rem;
+        font-size: 0.78rem;
+      }}
+
+      /* ===== Responsivo Mobile (<= 768px): Grade compacta de chips sem empilhar 12 botões gigantes ===== */
+      @media (max-width: 768px) {{
+        [data-testid="stMainBlockContainer"], section.main .block-container, .block-container {{
+          padding-top: 0.55rem !important;
+          padding-left: 0.75rem !important;
+          padding-right: 0.75rem !important;
+          padding-bottom: 5rem !important;
+        }}
+
+        /* Barra de navegação superior em pílulas horizontais compactas */
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) div[data-testid="stHorizontalBlock"] {{
+          flex-direction: row !important;
+          flex-wrap: wrap !important;
+          gap: 0.32rem !important;
+          align-items: center !important;
+        }}
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) div[data-testid="stColumn"] {{
+          width: auto !important;
+          min-width: 0 !important;
+          flex: 1 1 auto !important;
+        }}
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) div[data-testid="stColumn"]:first-child {{
+          flex: 1 0 100% !important;
+          margin-bottom: 0.25rem !important;
+        }}
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) .stButton > button {{
+          font-size: 0.75rem !important;
+          padding: 0.24rem 0.5rem !important;
+          min-height: 1.95rem !important;
+        }}
+
+        /* Cartão de planejamento: inputs em cima, botões de transporte e filtros em grade limpa 3x2 */
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) {{
+          padding: 0.72rem 0.75rem !important;
+          border-radius: 18px !important;
+        }}
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) div[data-testid="stHorizontalBlock"] {{
+          flex-direction: row !important;
+          flex-wrap: wrap !important;
+          gap: 0.36rem !important;
+          align-items: center !important;
+        }}
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) div[data-testid="stColumn"] {{
+          width: auto !important;
+          min-width: 96px !important;
+          flex: 1 1 calc(33.33% - 0.36rem) !important;
+        }}
+        /* Campos de texto e selectbox ocupam largura total para digitação confortável */
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) div[data-testid="stColumn"]:has(input),
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) div[data-testid="stColumn"]:has([data-testid="stSelectbox"]) {{
+          flex: 1 0 100% !important;
+          min-width: 100% !important;
+        }}
+        /* Remove espaçadores vazios de desktop acima de GPS/Trocar/Encontrar no mobile */
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) div[style*="height:1.62rem"] {{
+          display: none !important;
+        }}
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) .stButton > button {{
+          font-size: 0.76rem !important;
+          padding: 0.26rem 0.45rem !important;
+          min-height: 2rem !important;
+        }}
+
+        /* Faixa de pílulas de contexto em 1 linha rolável sem poluir o topo do mapa */
+        .qr-ctx-pill-row {{
+          flex-wrap: nowrap !important;
+          overflow-x: auto !important;
+          justify-content: flex-start !important;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: none;
+          padding-bottom: 0.2rem;
+          gap: 0.35rem !important;
+        }}
+        .qr-ctx-pill-row::-webkit-scrollbar {{
+          display: none;
+        }}
+        .qr-ctx-pill {{
+          font-size: 0.72rem !important;
+          padding: 0.24rem 0.56rem !important;
+        }}
+
+        /* Nino mais compacto no mobile para não cobrir textos dos cartões */
+        .nino-dock {{
+          right: 10px !important;
+          bottom: 58px !important;
+        }}
+        .nino-avatar-btn {{
+          width: 56px !important;
+          height: 56px !important;
+        }}
+        .nino-avatar-btn svg {{
+          width: 44px !important;
+          height: 40px !important;
+        }}
+      }}
+
     </style>
     """
