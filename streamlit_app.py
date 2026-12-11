@@ -8,6 +8,7 @@ sutil, estado emocional, gamificação gentil e a mascote flutuante Nuvem Viva (
 from __future__ import annotations
 
 import html
+import os
 import importlib
 import json
 import re
@@ -538,19 +539,25 @@ def cached_realtime_weather(lat_r: float, lon_r: float) -> RealtimeWeather:
 
 
 def _qrota_logo_svg(palette: Dict[str, Any]) -> str:
-    """Logotipo oficial do QRota: nuvem calma com caminho sinuoso interno."""
+    """Logotipo oficial QRota: nuvem orgânica com caminho sinuoso aberto na base."""
     stroke = palette["accent"]
-    fill_soft = palette.get("eucalyptus", palette["accent_2"])
-    bg_cloud = palette["surface"] if not palette["is_dark"] else palette["surface_soft"]
+    fill_start = "#FAF8F5" if not palette["is_dark"] else palette["surface_soft"]
+    fill_end = "#B9D1C0" if not palette["is_dark"] else palette["accent_soft"]
     return (
-        '<svg width="46" height="36" viewBox="0 0 88 66" fill="none" role="img" aria-label="Logo QRota">'
-        f'<path d="M21 56 C11 56 5 49 7 40 C8 32 14 27 22 27 C26 14 38 7 51 9 '
-        f'C63 11 72 19 74 30 C81 31 85 38 84 46 C83 52 77 56 69 56 Z" '
-        f'fill="{fill_soft}" fill-opacity="0.32" stroke="{stroke}" stroke-width="4.2" stroke-linejoin="round"/>'
-        f'<path d="M24 55 C28 45 48 45 45 36 C42 29 53 23 60 22" '
-        f'stroke="{stroke}" stroke-width="6.5" stroke-linecap="round" fill="none"/>'
-        f'<path d="M24 55 C28 45 48 45 45 36 C42 29 53 23 60 22" '
-        f'stroke="{bg_cloud}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="4 4" fill="none"/>'
+        '<svg width="46" height="38" viewBox="0 0 120 96" fill="none" role="img" aria-label="Logo QRota">'
+        '<defs>'
+        '<linearGradient id="qrLogoSage" x1="30%" y1="10%" x2="85%" y2="90%">'
+        f'<stop offset="0%" stop-color="{fill_start}"/>'
+        f'<stop offset="100%" stop-color="{fill_end}"/>'
+        '</linearGradient>'
+        '</defs>'
+        f'<path d="M29 73 C14 73 7 62 9 50 C11 39 19 32 30 32 C35 16 50 8 66 11 '
+        f'C80 14 91 24 93 38 C104 40 111 49 109 60 C107 68 99 73 88 73 L74 73" '
+        f'fill="url(#qrLogoSage)" stroke="{stroke}" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="M28 89 C30 75 47 72 52 63 C56 55 43 49 48 42 C52 36 62 35 71 34" '
+        f'stroke="{stroke}" stroke-width="5.0" stroke-linecap="round" fill="none"/>'
+        f'<path d="M72 89 C67 80 57 78 63 69 C69 61 81 58 79 49 C78 44 73 41 66 39" '
+        f'stroke="{stroke}" stroke-width="5.0" stroke-linecap="round" fill="none"/>'
         "</svg>"
     )
 
@@ -835,9 +842,13 @@ def render_leaflet_map(
     """
 
 
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+_FAVICON_PNG = os.path.join(_BASE_DIR, "assets", "favicon.png")
+_FAVICON_SVG = os.path.join(_BASE_DIR, "assets", "qrota_logo.svg")
+_PAGE_ICON = _FAVICON_PNG if os.path.exists(_FAVICON_PNG) else (_FAVICON_SVG if os.path.exists(_FAVICON_SVG) else "☁️")
 st.set_page_config(
-    page_title="QRota • Caminhos calmos no seu ritmo",
-    page_icon="☁️",
+    page_title="QRota • Ecossistema de Navegação Sensorial",
+    page_icon=_PAGE_ICON,
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -847,6 +858,7 @@ st.session_state.setdefault("active_view", "planejar")
 st.session_state.setdefault("walking_mode", False)
 st.session_state.setdefault("walk_step_idx", 0)
 st.session_state.setdefault("walk_paused", False)
+st.session_state.setdefault("pause_screen", False)
 st.session_state.setdefault("walks_logged", 0)
 st.session_state.setdefault("pauses_logged", 0)
 st.session_state.setdefault("routes_compared", False)
@@ -1061,7 +1073,7 @@ _render_html(
         line-height: 1.2;
       }}
 
-      /* Cartões de planejamento ("Para onde vamos agora?") */
+      /* Cartões de planejamento ("Planejar antes de sair") */
       div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) {{
         background: {palette["surface"]} !important;
         border: 1.5px solid {palette["border"]} !important;
@@ -1638,6 +1650,69 @@ _render_html(
         line-height: 1.5;
         color: {palette["text"]};
       }}
+      /* Cartões de seleção de rota (Verde Floresta ativo + Névoa Sálvia alternativa) */
+      .qr-route-card-active {{
+        background: {palette["accent"]};
+        color: #FFFFFF;
+        border: 2px solid {palette["accent"]};
+        border-radius: 18px;
+        padding: 0.95rem 1.05rem;
+        margin-bottom: 0.55rem;
+        box-shadow: 0 8px 22px rgba(26, 94, 78, 0.22);
+      }}
+      .qr-route-card-alt {{
+        background: {palette["surface_soft"]};
+        color: {palette["text"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 18px;
+        padding: 0.9rem 1.05rem;
+        margin-bottom: 0.45rem;
+      }}
+      /* Cartão de alerta suave na Previsão Sensorial (Âmbar Caloroso) */
+      .qr-step-alert {{
+        background: {palette["warn_soft"]};
+        border: 1.5px solid {palette["warn"]};
+        border-left: 5px solid {palette["warn"]};
+        border-radius: 16px;
+        padding: 0.9rem 1.05rem;
+        margin-bottom: 0.65rem;
+      }}
+      /* Tela dedicada Modo Pausa — Respire com o Nino (Screen 3) */
+      .qr-pause-stage {{
+        max-width: 560px;
+        margin: 1rem auto 1.2rem auto;
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 28px;
+        padding: 2rem 1.6rem 1.8rem 1.6rem;
+        text-align: center;
+        box-shadow: {palette["shadow"]};
+      }}
+      .qr-pause-ring {{
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 176px;
+        height: 176px;
+        border-radius: 50%;
+        background: radial-gradient(circle, {palette["accent_soft"]} 0%, transparent 72%);
+        animation: {breath_anim};
+        margin: 0.6rem auto 1rem auto;
+      }}
+      .qr-pause-bar-track {{
+        height: 10px;
+        border-radius: 999px;
+        background: {palette["surface_soft"]};
+        overflow: hidden;
+        max-width: 340px;
+        margin: 0.85rem auto 1.25rem auto;
+      }}
+      .qr-pause-bar-fill {{
+        width: 58%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, {palette["accent"]} 0%, {palette.get("eucalyptus", palette["accent_2"])} 100%);
+      }}
       .nino-bubble-hint {{
         margin-top: 0.45rem;
         font-size: 0.73rem;
@@ -1662,7 +1737,7 @@ with st.container(border=True):
               <div>{_qrota_logo_svg(palette)}</div>
               <div>
                 <div class="qr-topnav-title">QRota</div>
-                <div class="qr-topnav-sub">Caminhos calmos no seu ritmo</div>
+                <div class="qr-topnav-sub">Ecossistema de Navegação Sensorial</div>
               </div>
             </div>
             """
@@ -1890,9 +1965,52 @@ if state:
     )
 
     # =======================================================================
+    # VISÃO DEDICADA: MODO PAUSA — RESPIRE COM O NINO
+    # =======================================================================
+    if st.session_state.get("pause_screen"):
+        _pause_cloud = build_cloud_mascot_state(
+            profile_name=profile_name,
+            emotion_key="sobrecarga",
+            weather=weather,
+            traffic=traffic,
+            chosen=chosen,
+            season=season_info,
+            festival=festival_info,
+            refuges_count=len(state["refuges"]),
+        )
+        _nino_big_svg = render_cloud_mascot_svg(_pause_cloud, size=128, show_aura=True)
+        _nearest_refuge = state["refuges"][0]["name"] if state["refuges"] else "praça calma próxima"
+        _render_html(
+            f"""
+            <div class="qr-pause-stage">
+              <div style="font-size:0.9rem; font-weight:700; color:{palette['accent']};">Modo Pausa</div>
+              <div style="font-size:0.84rem; color:{palette['muted']}; margin-top:0.15rem;">Ativado • Seu tempo, seu ritmo</div>
+              <div class="qr-pause-ring">{_nino_big_svg}</div>
+              <div style="font-size:1.55rem; font-weight:800; color:{palette['text']};">Respire com o Nino</div>
+              <div style="font-size:0.98rem; color:{palette['muted']}; margin-top:0.25rem;">Inspire devagar • 4s • Segure • 4s • Solte • 4s</div>
+              <div class="qr-pause-bar-track"><div class="qr-pause-bar-fill"></div></div>
+              <div style="font-size:0.85rem; color:{palette['muted']};">Tudo bem desacelerar. Você pode retomar quando se sentir confortável.</div>
+            </div>
+            """
+        )
+        pc1, pc2, pc3 = st.columns([1.0, 1.3, 1.0], gap="small")
+        with pc2:
+            if st.button(f"🌿 Ver refúgios ({_nearest_refuge})", type="primary", use_container_width=True, key="pause_go_refuge"):
+                st.session_state["pauses_logged"] += 1
+                st.session_state["pause_screen"] = False
+                st.session_state["active_view"] = "locais"
+                st.toast("Pausa calma registrada! +15 Gotinhas de Calma 🌿")
+                st.rerun()
+            if st.button("↩ Voltar ao trajeto", use_container_width=True, key="pause_back_route"):
+                st.session_state["pauses_logged"] += 1
+                st.session_state["pause_screen"] = False
+                st.toast("Respiração concluída com o Nino (+15 gotinhas) ☁️")
+                st.rerun()
+
+    # =======================================================================
     # VISÃO 1: PLANEJAR ROTA (ou MODO CAMINHADA ATIVO)
     # =======================================================================
-    if st.session_state["active_view"] == "planejar":
+    elif st.session_state["active_view"] == "planejar":
         if st.session_state["walking_mode"]:
             # --- TELA 3 DO PWA: MODO CAMINHADA GUIADA ---
             steps = list(chosen.timeline)
@@ -2022,10 +2140,10 @@ if state:
             col_left, col_right = st.columns([1.02, 1.62], gap="large")
 
             with col_left:
-                # Cartão 1: "Para onde vamos agora?" (origem, destino, GPS, chips rápidos)
+                # Cartão 1: "Planejar antes de sair" (origem, destino, GPS, chips rápidos)
                 with st.container(border=True):
                     st.markdown('<span class="qr-plan-card-anchor"></span>', unsafe_allow_html=True)
-                    _render_html('<div class="qr-plan-heading">🗺️ Para onde vamos agora?</div>')
+                    _render_html('<div class="qr-plan-heading">🗺️ Planejar antes de sair</div>')
 
                     orig_val = st.text_input(
                         "De onde você sai:",
@@ -2092,7 +2210,7 @@ if state:
                             st.session_state["gps_origin_coords"] = None
                             st.rerun()
 
-                # Cartão 2: Resumo de Conforto Sensorial + Botão "Iniciar caminho"
+                # Cartão 2: Resumo de Conforto Sensorial + Seleção Rápida + Modo Pausa
                 why_text = explain_recommendation(chosen, evaluations, weather, traffic)
                 noise_ratio = max(0.08, min(1.0, (chosen_seg.noise_db - 42.0) / 44.0))
                 route_badge = (
@@ -2122,11 +2240,58 @@ if state:
                     </div>
                     """
                 )
-                if st.button("🧭 Iniciar caminho", type="primary", use_container_width=True, key="btn_start_walk"):
-                    st.session_state["walking_mode"] = True
-                    st.session_state["walk_step_idx"] = 0
-                    st.session_state["walk_paused"] = False
-                    st.rerun()
+
+                # Cartões rápidos de comparação direta (Mais calma vs Alternativa)
+                if len(evaluations) >= 2:
+                    for _ri, _rev in enumerate(evaluations[:2]):
+                        _is_act = (_ri == active_idx)
+                        _r_title = (
+                            f"Mais calma • {_rev.comfort_score}% conforto"
+                            if _ri == recommended_idx
+                            else f"Alternativa • {_rev.comfort_score}% conforto"
+                        )
+                        if _is_act:
+                            _render_html(
+                                f"""
+                                <div class="qr-route-card-active">
+                                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                                    <strong style="font-size:0.96rem;">{html.escape(_r_title)}</strong>
+                                    <span>◉</span>
+                                  </div>
+                                  <div style="font-size:0.9rem; opacity:0.95; margin-top:0.2rem;">{html.escape(_rev.duration_text)} • {html.escape(_rev.distance_text)}</div>
+                                  <div style="font-size:0.8rem; opacity:0.88; margin-top:0.2rem;">{html.escape(_rev.short_reason)}</div>
+                                </div>
+                                """
+                            )
+                        else:
+                            _render_html(
+                                f"""
+                                <div class="qr-route-card-alt">
+                                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                                    <strong style="font-size:0.94rem;">{html.escape(_r_title)}</strong>
+                                    <span style="color:{palette['muted']};">○</span>
+                                  </div>
+                                  <div style="font-size:0.88rem; color:{palette['muted']}; margin-top:0.18rem;">{html.escape(_rev.duration_text)} • {html.escape(_rev.distance_text)}</div>
+                                </div>
+                                """
+                            )
+                            if st.button(f"Selecionar {_rev.candidate.name}", use_container_width=True, key=f"quick_pick_{_ri}"):
+                                st.session_state["manual_route_idx"] = _ri
+                                st.session_state["routes_compared"] = True
+                                st.rerun()
+
+                cta_walk, cta_pause = st.columns([1.35, 1.0], gap="small")
+                with cta_walk:
+                    if st.button("🧭 Iniciar caminho", type="primary", use_container_width=True, key="btn_start_walk"):
+                        st.session_state["walking_mode"] = True
+                        st.session_state["walk_step_idx"] = 0
+                        st.session_state["walk_paused"] = False
+                        st.session_state["pause_screen"] = False
+                        st.rerun()
+                with cta_pause:
+                    if st.button("🫁 Modo Pausa", use_container_width=True, key="btn_open_pause"):
+                        st.session_state["pause_screen"] = True
+                        st.rerun()
 
             with col_right:
                 # Pílulas de clima, sol, trânsito e estação flutuando acima do mapa
@@ -2171,10 +2336,10 @@ if state:
                     """
                 )
 
-                # Passo a passo e Comparar caminhos logo abaixo do mapa
+                # Previsão Sensorial (Passo a passo) e Comparar caminhos logo abaixo do mapa
                 _render_html('<div style="height:0.65rem;"></div>')
                 sub_steps, sub_compare = st.tabs(
-                    ["Passo a passo", f"Comparar caminhos ({len(evaluations)})"]
+                    ["Previsão Sensorial", f"Comparar caminhos ({len(evaluations)})"]
                 )
                 with sub_steps:
                     if chosen.timeline:
@@ -2185,11 +2350,15 @@ if state:
                             "atencao": palette["warn"],
                         }
                         for cue in chosen.timeline:
+                            is_alert = cue.level == "atencao"
+                            step_icon = "⚠️" if is_alert else "✓"
+                            step_cls = "qr-step-alert" if is_alert else "qr-step-card"
+                            extra_style = "" if is_alert else f' style="border-left-color:{border_map[cue.level]};"'
                             _render_html(
                                 f"""
-                                <div class="qr-step-card" style="border-left-color:{border_map[cue.level]};">
+                                <div class="{step_cls}"{extra_style}>
                                   <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.4rem;">
-                                    <strong>{cue.order}. {html.escape(cue.street_name)} ({cue.distance_m} m)</strong>
+                                    <strong>{step_icon} {cue.order}. {html.escape(cue.street_name)} ({cue.distance_m} m)</strong>
                                     <span class="qr-tag qr-tag-alt">{html.escape(cue.level_label)}</span>
                                   </div>
                                   <div style="font-size:0.86rem; color:{palette['muted']}; margin-top:0.22rem;">
