@@ -221,6 +221,9 @@ def build_app_css(
         font-family: "Lexend", sans-serif !important;
         font-weight: 600 !important;
         min-height: 2.55rem;
+        height: auto !important;
+        padding: 0.42rem 0.75rem !important;
+        line-height: 1.25 !important;
         border: 1.5px solid {palette["border"]} !important;
         background-color: {palette["surface"]} !important;
         color: {palette["text"]} !important;

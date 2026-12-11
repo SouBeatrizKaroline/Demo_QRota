@@ -34,13 +34,17 @@ def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
         .gps-btn {{
           appearance: none;
           cursor: pointer;
+          box-sizing: border-box;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          gap: 7px;
+          gap: 6px;
           width: 100%;
-          min-height: 40px;
-          padding: 8px 14px;
+          height: 41px;
+          padding: 0 12px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
           border-radius: 14px;
           border: 1.5px solid {palette["accent"]};
           background: {palette["accent_soft"]};
@@ -79,7 +83,7 @@ def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
     </head>
     <body>
       <div class="gps-wrap">
-        <button id="gpsBtn" class="gps-btn" type="button">📍 Usar minha localização atual</button>
+        <button id="gpsBtn" class="gps-btn" type="button" title="Usar minha localização atual (GPS)">📍 Minha localização</button>
         <div id="gpsStatus" class="gps-status"></div>
       </div>
       <script>
@@ -174,7 +178,7 @@ def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
             }},
             (err) => {{
               btn.disabled = false;
-              btn.textContent = '📍 Usar minha localização atual';
+              btn.textContent = '📍 Minha localização';
               if (err && err.code === 1) {{
                 statusEl.textContent = 'Permissão negada no navegador. Você pode digitar sua rua ou bairro no campo acima.';
               }} else {{
@@ -188,6 +192,7 @@ def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
     </body>
     </html>
     """
+
 
 
 def _qrota_logo_svg(palette: Dict[str, Any]) -> str:
@@ -320,13 +325,14 @@ def render_leaflet_map(
     is_gps_origin: bool = False,
     walking_mode: bool = False,
     walk_progress_ratio: float = 0.0,
+    speed_m_per_min: float = 75.0,
 ) -> str:
     routes_js = []
     for i, r in enumerate(osrm_routes):
         coords_latlon = [[lat, lon] for lon, lat in r["geometry"]["coordinates"]]
         dist_m = float(r.get("distance", 1000.0))
         dist_km_txt = format_km_pt(dist_m / 1000.0)
-        walk_min = max(1, int(round(dist_m / 75.0)))
+        walk_min = max(1, int(round(dist_m / max(30.0, speed_m_per_min))))
         routes_js.append(
             {
                 "coords": coords_latlon,

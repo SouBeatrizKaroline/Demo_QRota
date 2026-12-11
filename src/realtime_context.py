@@ -444,6 +444,54 @@ def comfort_badge_pt(score: int) -> str:
     return "Mais agitado"
 
 
+
+# Modos de locomoção suportados: (rótulo, perfil OSRM, metros/min, descrição curta, dica sensorial)
+TRANSPORT_MODES: Dict[str, Tuple[str, str, float, str, str]] = {
+    "caminhada": (
+        "🚶 Caminhada",
+        "foot",
+        75.0,
+        "A pé (~4,5 km/h)",
+        "Prioriza calçadas tranquilas, sombra e lugares para pausa.",
+    ),
+    "corrida": (
+        "🏃 Corrida",
+        "foot",
+        150.0,
+        "Correndo (~9 km/h)",
+        "Ritmo ativo ao ar livre com menos cruzamentos e ar mais leve.",
+    ),
+    "bicicleta": (
+        "🚲 Bicicleta",
+        "bike",
+        250.0,
+        "De bicicleta (~15 km/h)",
+        "Prefere vias mais fluidas, menos trânsito pesado e trechos arborizados.",
+    ),
+    "transporte_publico": (
+        "🚌 Ônibus / Metrô",
+        "driving",
+        300.0,
+        "Transporte público (inclui espera)",
+        "Estimativa com tempo de embarque; leve fone ou abafador para paradas e estações.",
+    ),
+    "carro": (
+        "🚗 Carro",
+        "driving",
+        480.0,
+        "De carro (trânsito urbano)",
+        "Evita corredores mais travados, buzinas e sobrecarga visual em cruzamentos.",
+    ),
+    "moto": (
+        "🏍️ Moto",
+        "driving",
+        560.0,
+        "De moto (trânsito urbano)",
+        "Trajeto ágil priorizando fluidez e menos tempo parado em avenidas barulhentas.",
+    ),
+}
+
+
 def evaluate_osrm_route(
     idx: int,
     osrm_route: Dict[str, Any],
@@ -451,14 +499,26 @@ def evaluate_osrm_route(
     hotspots: List[Dict[str, Any]],
     weather: RealtimeWeather,
     traffic: TrafficContext,
+    transport_mode: str = "caminhada",
 ) -> RouteEvaluation:
     """Correlaciona geometria OSRM + refúgios + pontos de trânsito + clima/ar em tempo real."""
     distance_m = int(round(float(osrm_route.get("distance", 1000.0))))
-
-    realistic_walk_min = max(1, int(round(distance_m / 75.0)))
+    mode_cfg = TRANSPORT_MODES.get(transport_mode, TRANSPORT_MODES["caminhada"])
+    speed_m_per_min = mode_cfg[2]
     raw_dur_sec = float(osrm_route.get("duration", 0.0))
-    osrm_min = max(1, int(round(raw_dur_sec / 60.0))) if raw_dur_sec > 0 else realistic_walk_min
-    duration_min = realistic_walk_min if (distance_m / max(osrm_min, 1)) > 100.0 else osrm_min
+    osrm_min = max(1, int(round(raw_dur_sec / 60.0))) if raw_dur_sec > 0 else max(1, int(round(distance_m / speed_m_per_min)))
+
+    if transport_mode == "caminhada":
+        realistic_min = max(1, int(round(distance_m / 75.0)))
+        duration_min = realistic_min if (distance_m / max(osrm_min, 1)) > 100.0 else osrm_min
+    elif transport_mode == "transporte_publico":
+        # Tempo de deslocamento + média de 6 min de espera/embarque
+        duration_min = max(5, int(round((distance_m / speed_m_per_min) * (0.9 + 0.15 * traffic.multiplier))) + 6)
+    elif transport_mode in ("carro", "moto"):
+        base_m = max(2, int(round((distance_m / speed_m_per_min) * (0.88 + 0.18 * traffic.multiplier))))
+        duration_min = base_m
+    else:
+        duration_min = max(1, int(round(distance_m / speed_m_per_min)))
 
     legs = osrm_route.get("legs", [])
     steps = legs[0].get("steps", []) if legs else []
@@ -563,6 +623,7 @@ def explain_recommendation(
     all_evals: List[RouteEvaluation],
     weather: RealtimeWeather,
     traffic: TrafficContext,
+    transport_mode: str = "caminhada",
 ) -> str:
     """Gera uma explicação curta, acolhedora e inclusiva de por que a rota foi escolhida."""
     others = [e for e in all_evals if e.candidate.route_id != chosen.candidate.route_id]
@@ -585,7 +646,7 @@ def explain_recommendation(
         else:
             parts.append("É a opção mais equilibrada entre calma, distância e previsibilidade agora.")
     else:
-        parts.append("É o trajeto caminhando mais equilibrado encontrado neste momento.")
+        parts.append("É o trajeto mais equilibrado encontrado neste momento.")
 
     if chosen.nearby_refuges > 0:
         word = "lugar para descansar" if chosen.nearby_refuges == 1 else "lugares para descansar"
@@ -598,6 +659,12 @@ def explain_recommendation(
     elif traffic.level == "intenso":
         parts.append("Neste horário de pico, fugimos das avenidas mais carregadas.")
 
+    if transport_mode == "transporte_publico":
+        parts.append("No ônibus ou metrô, fones com redução de ruído ajudam nas paradas e estações.")
+    elif transport_mode == "corrida":
+        parts.append("Para corrida, leve água e prefira os trechos mais sombreados.")
+    elif transport_mode == "bicicleta":
+        parts.append("De bicicleta, fique atento aos cruzamentos sinalizados no mapa.")
     return " ".join(parts[:3])
 
 
