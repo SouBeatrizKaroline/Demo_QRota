@@ -11,7 +11,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from src.graph_qubo import CandidateRoute, SensoryWeights, UrbanSegment
-from src.qaoa_router import QISKIT_AVAILABLE, optimize_calm_route_qaoa
+from src.qaoa_router import QISKIT_AVAILABLE, optimize_calm_route
 
 try:
     import qiskit  # type: ignore
@@ -272,7 +272,7 @@ if calc_btn or "qrota_state" not in st.session_state:
                 glare_weight=w_glare,
                 distance_weight=w_dist,
             )
-            result = optimize_calm_route_qaoa(candidates, weights=weights, layers=qaoa_layers)
+            result = optimize_calm_route(candidates, weights=weights, layers=qaoa_layers)
 
             st.session_state["qrota_state"] = {
                 "origin": (orig_lat, orig_lon),
