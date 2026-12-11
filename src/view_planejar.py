@@ -14,7 +14,7 @@ def _open_report_condition_modal(
     transport_mode: str,
     persist_fn: Callable[[], None],
 ) -> None:
-    """Formulário rápido de 1 toque inspirado no protótipo para relatos sensoriais em tempo real."""
+    """Formulário rápido de 1 toque fiel à referência com botões-pílula coloridos por categoria."""
     st.caption(
         "Formulário rápido de 1 toque. Ajude outras pessoas a saberem como está este local em tempo real."
     )
@@ -26,42 +26,61 @@ def _open_report_condition_modal(
         "Comércio / Shopping",
         "Biblioteca / Espaço Cultural",
     ]
-    st.markdown("**👥 Lotação de pessoas**")
-    c_crowd = st.radio(
-        "Lotação de pessoas",
-        options=list(CHECKIN_CROWD_OPTIONS.keys()),
-        format_func=lambda k: CHECKIN_CROWD_OPTIONS[k][0],
-        horizontal=True,
-        label_visibility="collapsed",
-        key="modal_ck_crowd",
+
+    def _pill_selector(
+        state_key: str,
+        title_html: str,
+        options_dict: Dict[str, Tuple[str, float]],
+        default_key: str,
+        group_key: str,
+    ) -> str:
+        cur_val = st.session_state.get(state_key, default_key)
+        if cur_val not in options_dict:
+            cur_val = default_key
+        _render_html(f'<div class="qr-modal-sec-lbl">{title_html}</div>')
+        with st.container(key=group_key):
+            cols = st.columns(len(options_dict), gap="small")
+            for idx_o, (opt_k, (opt_lbl, _)) in enumerate(options_dict.items()):
+                with cols[idx_o]:
+                    if st.button(
+                        opt_lbl,
+                        type="primary" if cur_val == opt_k else "secondary",
+                        use_container_width=True,
+                        key=f"{group_key}_{opt_k}",
+                    ):
+                        st.session_state[state_key] = opt_k
+                        st.rerun()
+        return st.session_state.get(state_key, default_key)
+
+    c_crowd = _pill_selector(
+        "modal_val_crowd",
+        "👥 Lotação de pessoas",
+        CHECKIN_CROWD_OPTIONS,
+        "moderado",
+        "modal_grp_crowd",
     )
-    st.markdown("**🔊 Barulho e som ambiente**")
-    c_noise = st.radio(
-        "Barulho e som ambiente",
-        options=list(CHECKIN_NOISE_OPTIONS.keys()),
-        format_func=lambda k: CHECKIN_NOISE_OPTIONS[k][0],
-        horizontal=True,
-        label_visibility="collapsed",
-        key="modal_ck_noise",
+    c_noise = _pill_selector(
+        "modal_val_noise",
+        "🔊 Barulho e som ambiente",
+        CHECKIN_NOISE_OPTIONS,
+        "moderado",
+        "modal_grp_noise",
     )
-    st.markdown("**🌡️ Sensação térmica**")
-    c_temp = st.radio(
-        "Sensação térmica",
-        options=list(CHECKIN_TEMP_OPTIONS.keys()),
-        format_func=lambda k: CHECKIN_TEMP_OPTIONS[k][0],
-        horizontal=True,
-        label_visibility="collapsed",
-        key="modal_ck_temp",
+    c_temp = _pill_selector(
+        "modal_val_temp",
+        "🌡️ Sensação térmica",
+        CHECKIN_TEMP_OPTIONS,
+        "agradavel",
+        "modal_grp_temp",
     )
-    st.markdown("**☀️ Iluminação e luzes**")
-    c_light = st.radio(
-        "Iluminação e luzes",
-        options=list(CHECKIN_LIGHT_OPTIONS.keys()),
-        format_func=lambda k: CHECKIN_LIGHT_OPTIONS[k][0],
-        horizontal=True,
-        label_visibility="collapsed",
-        key="modal_ck_light",
+    c_light = _pill_selector(
+        "modal_val_light",
+        "☀️ Iluminação e luzes",
+        CHECKIN_LIGHT_OPTIONS,
+        "suave",
+        "modal_grp_light",
     )
+
     c_kind = st.selectbox(
         "📍 Tipo de local (opcional)",
         options=place_types,
@@ -76,7 +95,7 @@ def _open_report_condition_modal(
         key="modal_ck_note",
     )
 
-    m_cancel, m_send = st.columns([0.9, 1.3], gap="small")
+    _, m_cancel, m_send = st.columns([0.7, 0.85, 1.15], gap="small", vertical_alignment="center")
     with m_cancel:
         if st.button("Cancelar", use_container_width=True, key="modal_ck_cancel"):
             st.rerun()
@@ -102,22 +121,30 @@ def _open_report_condition_modal(
             st.rerun()
 
 
+def _render_compare_bar_html(label: str, pct: int, color_hex: str, palette: Dict[str, str]) -> str:
+    safe_pct = max(4, min(100, int(round(pct))))
+    return (
+        f'<div class="qr-cmp-row">'
+        f'<span class="qr-cmp-lbl">{html.escape(label)}</span>'
+        f'<div class="qr-cmp-track">'
+        f'<div class="qr-cmp-fill" style="width:{safe_pct}%; background:{color_hex};"></div>'
+        f'</div>'
+        f'<span class="qr-cmp-val">{safe_pct}%</span>'
+        f'</div>'
+    )
+
+
 def render_planejar_view(ctx: Dict[str, Any]) -> None:
     _active_city_suggestions = ctx["_active_city_suggestions"]
     _compute_and_store_route = ctx["_compute_and_store_route"]
     _cur_tcfg = ctx["_cur_tcfg"]
     _cur_tmode = ctx["_cur_tmode"]
-    _light_pill = ctx["_light_pill"]
     _live_checkins = ctx["_live_checkins"]
-    _marked_chip = ctx["_marked_chip"]
     _marked_list = ctx["_marked_list"]
     _persist_active_sky = ctx["_persist_active_sky"]
-    _traffic_pill = ctx["_traffic_pill"]
-    _weather_pill = ctx["_weather_pill"]
     active_idx = ctx["active_idx"]
     chosen = ctx["chosen"]
     chosen_seg = ctx["chosen_seg"]
-    emotion_key = ctx["emotion_key"]
     evaluations = ctx["evaluations"]
     festival_info = ctx["festival_info"]
     focus_mode = ctx["focus_mode"]
@@ -188,7 +215,7 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
             city_suggestions=_active_city_suggestions,
             live_checkins=_live_checkins,
         )
-        components.html(map_html, height=430)
+        components.html(map_html, height=460)
 
         seg_bars = []
         for s_i in range(total_steps):
@@ -235,91 +262,16 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
                 st.toast("Caminhada concluída no seu ritmo! +25 Gotinhas de Calma ☁️")
                 st.rerun()
 
-        if not focus_mode and emotion_key != "sobrecarga" and not st.session_state.get("walk_checkin_dismissed", False):
-            _is_bus = (_cur_tmode == "onibus")
-            _crowd_opts = CHECKIN_TRANSIT_CROWD_OPTIONS if _is_bus else CHECKIN_CROWD_OPTIONS
-            _step_place_name = (
-                chosen.timeline[step_idx].street_name
-                if chosen.timeline and step_idx < len(chosen.timeline)
-                else chosen.candidate.name
-            )
-            _step_pid = f"route-{abs(hash(_step_place_name)) % 100000}"
-            _render_html(
-                f"""
-                <div class="qr-checkin-card">
-                  <div style="font-weight:800; font-size:0.94rem; color:{palette['text']};">
-                    🌡️ Como está {html.escape(_step_place_name)} agora?
-                  </div>
-                  <div style="font-size:0.8rem; color:{palette['muted']}; margin-top:0.15rem;">
-                    Relato rápido e anônimo (3 toques) para ajudar quem passar por aqui nos próximos minutos.
-                  </div>
-                </div>
-                """
-            )
-            ck1, ck2, ck3 = st.columns(3, gap="small")
-            with ck1:
-                w_crowd = st.radio(
-                    "Lotação" if _is_bus else "Movimento",
-                    options=list(_crowd_opts.keys()),
-                    format_func=lambda k: _crowd_opts[k][0],
-                    horizontal=True,
-                    key="walk_ck_crowd",
-                )
-            with ck2:
-                w_noise = st.radio(
-                    "Barulho",
-                    options=list(CHECKIN_NOISE_OPTIONS.keys()),
-                    format_func=lambda k: CHECKIN_NOISE_OPTIONS[k][0],
-                    horizontal=True,
-                    key="walk_ck_noise",
-                )
-            with ck3:
-                w_temp = st.radio(
-                    "Temperatura",
-                    options=list(CHECKIN_TEMP_OPTIONS.keys()),
-                    format_func=lambda k: CHECKIN_TEMP_OPTIONS[k][0],
-                    horizontal=True,
-                    key="walk_ck_temp",
-                )
-            wck_a, wck_b = st.columns([1.4, 0.8], gap="small")
-            with wck_a:
-                if st.button("✓ Enviar relato ao vivo (+2 gotinhas)", type="primary", use_container_width=True, key="walk_ck_send"):
-                    record_sensory_checkin(
-                        place_id=_step_pid,
-                        place_name=_step_place_name,
-                        crowd=w_crowd,
-                        noise=w_noise,
-                        temp=w_temp,
-                        transport_mode=_cur_tmode,
-                        lat=state["origin"][0],
-                        lon=state["origin"][1],
-                    )
-                    st.session_state["sky_bonus_drops"] = int(st.session_state.get("sky_bonus_drops", 0)) + 2
-                    st.session_state["walk_checkin_dismissed"] = True
-                    _persist_active_sky()
-                    st.toast("Obrigado! Seu relato ao vivo ajuda a comunidade (+2 gotinhas) 🌿")
-                    st.rerun()
-            with wck_b:
-                if st.button("Agora não", use_container_width=True, key="walk_ck_skip"):
-                    st.session_state["walk_checkin_dismissed"] = True
-                    st.rerun()
-
-        if st.button("← Voltar para o planejamento da rota", key="exit_walk_mode"):
+        if st.button("← Voltar ao mapa", key="exit_walk_mode"):
             st.session_state["walking_mode"] = False
             st.rerun()
         return
 
     # =========================================================================
-    # TELA PRINCIPAL ESPACIAL (INSPIRADA NO PROTÓTIPO: PAINEL ESQUERDO + MAPA)
+    # MAPA EM TELA CHEIA COM PAINÉIS FLUTUANTES (FIEL À REFERÊNCIA)
     # =========================================================================
-    if not focus_mode and festival_info.key != "nenhuma" and festival_info.sensory_tip:
-        _render_html(
-            f'<div class="qr-corr-banner"><strong>{html.escape(festival_info.name)}:</strong> {html.escape(festival_info.sensory_tip)}</div>'
-        )
-
     show_calm_zones = bool(st.session_state.get("show_calm_zones", True))
     show_overload_zones = bool(st.session_state.get("show_overload_zones", True)) and not focus_mode
-    map_expanded = bool(st.session_state.get("map_expanded", False))
 
     calm_count = len(state["refuges"]) + sum(1 for s in _active_city_suggestions if s.get("kind") == "ajuda")
     overload_count = len(state["hotspots"]) + sum(1 for s in _active_city_suggestions if s.get("kind") == "sobrecarga")
@@ -331,28 +283,8 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
         or (s.get("kind") == "sobrecarga" and show_overload_zones)
     ]
 
-    if map_expanded:
-        fs_top1, fs_top2, fs_top3 = st.columns([2.6, 1.0, 0.9], gap="small")
-        _hol_pill = (
-            f'<span class="qr-ctx-pill">📅 {html.escape(holiday_ctx.name)}</span>'
-            if (holiday_ctx and holiday_ctx.is_holiday)
-            else ""
-        )
-        with fs_top1:
-            _render_html(
-                f'<div class="qr-ctx-pill-row" style="justify-content:flex-start; margin-bottom:0.2rem;">'
-                f'{_weather_pill}{_light_pill}{_traffic_pill}{_hol_pill}{_marked_chip}</div>'
-            )
-        with fs_top2:
-            if not focus_mode:
-                st.markdown('<span class="qr-report-anchor"></span>', unsafe_allow_html=True)
-                if st.button("⊕ Reportar condição", use_container_width=True, key="btn_report_fs"):
-                    _open_report_condition_modal(state.get("orig_name", ""), state["origin"], _cur_tmode, _persist_active_sky)
-        with fs_top3:
-            if st.button("✕ Sair da tela cheia", use_container_width=True, key="btn_toggle_map_fs"):
-                st.session_state["map_expanded"] = False
-                st.rerun()
-
+    # 1. FUNDO: MAPA FULL-BLEED 100vw x (100vh - 54px)
+    with st.container(key="qr_map_bg"):
         map_html = render_leaflet_map(
             state["origin"],
             state["destination"],
@@ -367,56 +299,35 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
             marked_places=_marked_list,
             city_suggestions=filtered_suggestions,
             live_checkins=_live_checkins,
+            full_bleed=True,
         )
-        components.html(map_html, height=680)
-        mc1, mc2, mc3 = st.columns([1.4, 1.0, 1.0], gap="small")
-        with mc1:
-            if st.button("🧭 Iniciar caminho agora", type="primary", use_container_width=True, key="fs_start_walk"):
-                st.session_state["walking_mode"] = True
-                st.session_state["walk_step_idx"] = 0
-                st.session_state["map_expanded"] = False
-                st.rerun()
-        with mc2:
-            if st.button("☕ Modo Pausa", use_container_width=True, key="fs_open_pause"):
-                st.session_state["active_view"] = "pausa"
-                st.rerun()
-        with mc3:
-            if st.button("📋 Mostrar painel lateral", use_container_width=True, key="fs_close_map"):
-                st.session_state["map_expanded"] = False
-                st.rerun()
-        return
+        components.html(map_html, height=900)
 
-    # Layout espacial 2 colunas: Esquerda (Planejar Caminho Tranquilo + IA) | Direita (Mapa Protagonista)
-    col_plan, col_map = st.columns([1.05, 2.15], gap="large")
-
-    with col_plan:
-        # --- CARD FLUTUANTE "PLANEJAR CAMINHO TRANQUILO" ---
-        with st.container(border=True):
-            st.markdown('<span class="qr-plan-card-anchor"></span>', unsafe_allow_html=True)
-            h_left, h_right = st.columns([1.75, 0.95], gap="small")
+    # 2. PAINEL FLUTUANTE ESQUERDO: PLANEJAR CAMINHO TRANQUILO + ROTAS COMPARADAS
+    with st.container(key="qr_float_left"):
+        with st.container(border=True, key="card_planejar_box"):
+            h_left, h_right = st.columns([1.65, 1.0], gap="small", vertical_alignment="center")
             with h_left:
                 _render_html(
-                    f'<div class="qr-plan-heading" style="margin-bottom:0.2rem; font-size:1.05rem;">'
-                    f'<span style="color:{palette["accent"]};">➤</span> Planejar Caminho Tranquilo'
-                    f'</div>'
+                    '<div class="qr-plan-title"><span class="qr-plan-ico">➤</span> Planejar Caminho Tranquilo</div>'
                 )
             with h_right:
                 if st.button("? Como funciona", use_container_width=True, key="plan_open_como"):
                     st.session_state["active_view"] = "como"
                     st.rerun()
 
-            o_in, o_gps = st.columns([4.2, 1.0], gap="small")
+            o_in, o_gps = st.columns([4.6, 1.0], gap="small", vertical_alignment="center")
             with o_in:
                 orig_val = st.text_input(
                     "De onde você vai sair?",
-                    placeholder="De onde você vai sair? (rua, local ou CEP)",
+                    placeholder="De onde você vai sair?",
                     label_visibility="collapsed",
                     key="custom_orig",
                 )
             with o_gps:
-                components.html(_gps_locator_component_html(palette, compact=True), height=44)
+                components.html(_gps_locator_component_html(palette, compact=True), height=40)
 
-            d_in, d_swap = st.columns([4.2, 1.0], gap="small")
+            d_in, d_swap = st.columns([4.6, 1.0], gap="small", vertical_alignment="center")
             with d_in:
                 dest_val = st.text_input(
                     "Para onde você quer ir?",
@@ -432,10 +343,8 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
                     st.session_state["gps_origin_coords"] = None
                     st.rerun()
 
-            # Como você vai se locomover? (grade limpa sem scrollbar horizontal)
-            st.markdown(
-                f'<div style="font-size:0.78rem; font-weight:700; color:{palette["muted"]}; margin:0.35rem 0 0.3rem 0;">Como você vai se locomover?</div>',
-                unsafe_allow_html=True,
+            _render_html(
+                f'<div style="font-size:0.76rem; font-weight:600; color:{palette["muted"]}; margin:0.25rem 0 0.1rem 0;">Como você vai se locomover?</div>'
             )
             t_mode_cur = st.session_state.get("transport_mode", "caminhada")
             t_keys = list(TRANSPORT_MODES.keys())
@@ -457,10 +366,8 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
                             ):
                                 st.session_state["transport_mode"] = mk
                                 _persist_active_sky()
-                                st.toast(f"Modo alterado para {m_lbl}")
                                 st.rerun()
 
-            # Accordion de Filtros Sensoriais em checklist limpo (igual ao protótipo)
             active_flts = list(st.session_state.get("active_filters", ["Equilibrado"]))
             sensory_checks = [
                 ("Mais silêncio", "🔇 Evitar ruído alto"),
@@ -487,7 +394,6 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
                     _persist_active_sky()
                     st.rerun()
 
-                st.caption("Trajetos prontos para testar")
                 preset_options = ["Trajetos prontos..."] + list(PRESET_TRIPS.keys())
                 cur_preset = st.session_state.get("last_preset", "Trajetos prontos...")
                 preset_idx = preset_options.index(cur_preset) if cur_preset in preset_options else 0
@@ -509,251 +415,166 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
                 if orig_val != st.session_state.get("gps_origin_label"):
                     st.session_state["gps_origin_coords"] = None
                 _compute_and_store_route(orig_val, dest_val)
-                st.toast("Caminho mais calmo atualizado no mapa! 🗺️")
+                st.session_state["show_route_summary"] = True
+                st.toast("Rota calma atualizada no mapa 🌿")
                 st.rerun()
 
-        # --- RESUMO DA ROTA RECOMENDADA + IA SENSORIAL ---
-        why_text = explain_recommendation(chosen, evaluations, weather, traffic, transport_mode=_cur_tmode)
-        noise_ratio = max(0.08, min(1.0, (chosen_seg.noise_db - 42.0) / 44.0))
-        route_badge = (
-            f"{chosen.comfort_label} • Recomendado"
-            if active_idx == recommended_idx
-            else f"{chosen.comfort_label} • Alternativa"
-        )
-        _render_html(
-            f"""
-            <div class="qr-hero-card">
-              <div class="qr-hero-top">
-                <div>
-                  <div class="qr-score-pill">{html.escape(route_badge)}</div>
-                  <p class="qr-hero-time">{html.escape(chosen.duration_text)} • {html.escape(chosen.distance_text)}</p>
-                  <p class="qr-hero-dist">{html.escape(chosen.candidate.name)}</p>
-                </div>
-                {_comfort_ring_svg(chosen.comfort_score, palette)}
-              </div>
-              {f'<div style="background:{palette["warn_soft"]}; border:1px solid #DC2626; border-radius:12px; padding:0.5rem 0.72rem; font-size:0.82rem; color:{palette["text"]}; margin-bottom:0.6rem;">⚠️ <strong>Sobrecarga marcada no trajeto:</strong> {html.escape(", ".join(chosen.personal_overloads))}</div>' if getattr(chosen, "personal_overloads", ()) else ""}
-              {f'<div style="background:{palette["good_soft"]}; border:1px solid {palette["good"]}; border-radius:12px; padding:0.5rem 0.72rem; font-size:0.82rem; color:{palette["text"]}; margin-bottom:0.6rem;">🌿 <strong>Seu espaço de apoio perto da rota:</strong> {html.escape(", ".join(chosen.personal_helps))}</div>' if getattr(chosen, "personal_helps", ()) else ""}
-              <div class="qr-why-box">
-                <strong>Por que este caminho?</strong><br/>
-                {html.escape(why_text)}
-              </div>
-            </div>
-            """
-        )
+        # Card "Rotas Comparadas" fiel à referência (abre ao buscar rota, recolhível com "✕ Limpar")
+        calm_eval = evaluations[recommended_idx]
+        calm_seg = calm_eval.candidate.segments[0]
+        fastest_idx = min(range(len(evaluations)), key=lambda i: evaluations[i].duration_min)
+        if fastest_idx == recommended_idx and len(evaluations) > 1:
+            fastest_idx = next(i for i in range(len(evaluations)) if i != recommended_idx)
+        fast_eval = evaluations[fastest_idx]
 
-        if ai_insight is not None and ml_prediction is not None:
-            _ai_bg = palette["good_soft"] if ai_insight.risk_tone == "good" else palette["warn_soft"]
-            _ai_bd = palette["good"] if ai_insight.risk_tone == "good" else palette["warn"]
-            _render_html(
-                f"""
-                <div style="background:{_ai_bg}; border:1px solid {_ai_bd}; border-radius:14px; padding:0.62rem 0.8rem; margin:0.35rem 0 0.65rem 0;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.3rem;">
-                    <strong style="font-size:0.84rem; color:{palette['text']};">🧠 IA Sensorial • {html.escape(ai_insight.risk_badge)}</strong>
-                    <span style="font-size:0.74rem; color:{palette['muted']};">Confiança {ml_prediction.confidence_pct}%</span>
-                  </div>
-                  <div style="font-size:0.8rem; color:{palette['text']}; margin-top:0.25rem; line-height:1.42;">{html.escape(ai_insight.explanation)}</div>
-                  {f'<div style="font-size:0.78rem; color:{palette["muted"]}; margin-top:0.2rem;">{html.escape(ai_insight.zones_summary)}</div>' if ai_insight.zones_summary else ''}
-                  {f'<div style="font-size:0.78rem; color:{palette["accent"]}; font-weight:600; margin-top:0.2rem;">✨ {html.escape(ai_insight.personalized_note)}</div>' if ai_insight.personalized_note else ''}
-                </div>
-                """
-            )
+        sound_comfort_pct = max(12, min(98, int(round(100.0 - ((calm_seg.noise_db - 40.0) / 46.0) * 100.0))))
+        crowd_comfort_pct = max(12, min(98, int(round((1.0 - calm_seg.crowd_index) * 100.0))))
+        refuge_pct = max(25, min(98, int(round(40 + min(calm_eval.nearby_refuges, 6) * 10))))
 
-        cta_walk, cta_gmaps = st.columns([1.25, 1.0], gap="small")
-        with cta_walk:
-            if st.button("🧭 Iniciar caminho", type="primary", use_container_width=True, key="btn_start_walk"):
-                st.session_state["walking_mode"] = True
-                st.session_state["walk_step_idx"] = 0
-                st.session_state["return_to_walking"] = False
-                st.rerun()
-        with cta_gmaps:
-            _active_osrm = state["osrm_routes"][min(active_idx, len(state["osrm_routes"]) - 1)]
-            _gmaps_url = _build_google_maps_url(
-                state["origin"],
-                state["destination"],
-                _active_osrm,
-                _cur_tmode,
-            )
-            st.link_button("📱 Google Maps", _gmaps_url, use_container_width=True)
+        is_calm_active = (active_idx == recommended_idx)
+        active_label = "Mais Calma" if is_calm_active else "Mais Rápida"
 
-        with st.expander("📊 Detalhes sensoriais e alternativas", expanded=False):
-            _render_html(
-                f"""
-                {_meter_html("Som na rua", chosen.noise_label, noise_ratio, palette)}
-                {_meter_html("Movimento de pessoas", chosen.traffic_label, chosen_seg.crowd_index, palette)}
-                {_meter_html("Claridade e sol", chosen.glare_label, chosen_seg.glare_index, palette)}
-                {_timeline_strip_html(chosen.timeline, palette)}
-                """
-            )
-            if len(evaluations) >= 2 and not focus_mode:
-                _other_evs = [ev for _idx_e, ev in enumerate(evaluations) if _idx_e != active_idx]
-                if _other_evs:
-                    _worst_alt = min(_other_evs, key=lambda ev: ev.comfort_score)
-                    _render_html(_comparison_bars_html(chosen, _worst_alt, palette))
-                for _ri, _rev in enumerate(evaluations):
-                    _is_act = (_ri == active_idx)
-                    _r_title = (
-                        f"Mais calma • {_rev.comfort_score}% conforto"
-                        if _ri == recommended_idx
-                        else f"Alternativa {_ri + 1} • {_rev.comfort_score}% conforto"
+        if bool(st.session_state.get("show_route_summary", False)):
+            with st.container(border=True, key="card_route_drawer"):
+                ch_l, ch_r = st.columns([1.7, 0.9], gap="small", vertical_alignment="center")
+                with ch_l:
+                    _render_html(
+                        '<div class="qr-plan-title"><span class="qr-plan-ico">🧭</span> Rotas Comparadas</div>'
                     )
-                    if _is_act:
-                        _render_html(
-                            f"""
-                            <div class="qr-route-card-active">
-                              <div style="display:flex; justify-content:space-between; align-items:center;">
-                                <strong style="font-size:0.9rem;">{html.escape(_r_title)}</strong>
-                                <span>◉</span>
-                              </div>
-                              <div style="font-size:0.84rem; opacity:0.94; margin-top:0.12rem;">{html.escape(_rev.duration_text)} • {html.escape(_rev.distance_text)}</div>
-                            </div>
-                            """
-                        )
-                    else:
-                        if st.button(
-                            f"○ {_r_title} ({_rev.duration_text})",
-                            use_container_width=True,
-                            key=f"quick_pick_{_ri}",
-                        ):
-                            st.session_state["manual_route_idx"] = _ri
-                            st.session_state["routes_compared"] = True
-                            _persist_active_sky()
-                            st.rerun()
-
-    with col_map:
-        # Barra superior do mapa: Contexto ao vivo + Camadas do Mapa + Botão Âmbar "Reportar condição"
-        m_ctx, m_lay, m_rep, m_fs = st.columns([2.1, 1.05, 1.05, 0.42], gap="small")
-        _map_hol_pill = (
-            f'<span class="qr-ctx-pill">📅 {html.escape(holiday_ctx.name)}</span>'
-            if (holiday_ctx and holiday_ctx.is_holiday)
-            else ""
-        )
-        with m_ctx:
-            _render_html(
-                f"""
-                <div class="qr-ctx-pill-row" style="justify-content:flex-start; margin-bottom:0.25rem;">
-                  {_weather_pill}
-                  {_light_pill}
-                  {_traffic_pill}
-                  {_map_hol_pill}
-                  {_marked_chip}
-                </div>
-                """
-            )
-        with m_lay:
-            if not focus_mode:
-                with st.popover("🗺️ Camadas do Mapa", use_container_width=True):
-                    st.caption("Mostrar ou ocultar camadas no mapa")
-                    new_calm = st.checkbox(
-                        f"🟢 Zonas Calmas ({calm_count})",
-                        value=show_calm_zones,
-                        key="chk_layer_calm",
-                    )
-                    new_over = st.checkbox(
-                        f"🟠 Pontos de Sobrecarga ({overload_count})",
-                        value=bool(st.session_state.get("show_overload_zones", True)),
-                        key="chk_layer_overload",
-                    )
-                    new_sugg = st.checkbox(
-                        "✨ Sugestões pré-mapeadas da cidade",
-                        value=bool(st.session_state.get("show_city_suggestions", True)),
-                        key="chk_layer_city_sugg",
-                    )
-                    if (
-                        new_calm != show_calm_zones
-                        or new_over != bool(st.session_state.get("show_overload_zones", True))
-                        or new_sugg != bool(st.session_state.get("show_city_suggestions", True))
-                    ):
-                        st.session_state["show_calm_zones"] = new_calm
-                        st.session_state["show_overload_zones"] = new_over
-                        st.session_state["show_city_suggestions"] = new_sugg
+                with ch_r:
+                    if st.button("✕ Limpar", use_container_width=True, key="btn_clear_cmp"):
+                        st.session_state["show_route_summary"] = False
                         st.rerun()
-        with m_rep:
-            if not focus_mode:
-                st.markdown('<span class="qr-report-anchor"></span>', unsafe_allow_html=True)
-                if st.button(
-                    "⊕ Reportar condição",
-                    use_container_width=True,
-                    key="btn_open_report_modal",
-                    help="Formulário rápido de 1 toque para avisar como está este local agora",
-                ):
-                    _open_report_condition_modal(
-                        state.get("orig_name", ""),
-                        state["origin"],
-                        _cur_tmode,
-                        _persist_active_sky,
-                    )
-        with m_fs:
-            if st.button("⛶", use_container_width=True, key="btn_toggle_map_fs", help="Abrir mapa em tela cheia"):
-                st.session_state["map_expanded"] = True
-                st.rerun()
 
-        map_html = render_leaflet_map(
-            state["origin"],
-            state["destination"],
-            state["osrm_routes"],
-            map_selected_idx,
-            filtered_refuges,
-            state["hotspots"],
-            palette,
-            show_hotspots=show_overload_zones,
-            is_gps_origin=gps_active,
-            speed_m_per_min=_cur_tcfg[2],
-            marked_places=_marked_list,
-            city_suggestions=filtered_suggestions,
-            live_checkins=_live_checkins,
-        )
-        components.html(map_html, height=625)
+                calm_box_cls = "qr-cmp-box qr-cmp-active" if is_calm_active else "qr-cmp-box"
+                fast_box_cls = "qr-cmp-box qr-cmp-active" if not is_calm_active else "qr-cmp-box"
+                calm_on_map = '<span class="qr-cmp-onmap">✓ No mapa</span>' if is_calm_active else ""
+                fast_on_map = '<span class="qr-cmp-onmap">✓ No mapa</span>' if not is_calm_active else ""
 
-        hotspot_legend = (
-            ""
-            if not show_overload_zones
-            else '<span><span class="qr-dot" style="background:#F59E0B;"></span>Pontos de sobrecarga / paradas</span>'
-        )
-        calm_legend = (
-            ""
-            if not show_calm_zones
-            else '<span><span class="qr-dot" style="background:#22C55E;"></span>Zonas calmas e parques</span>'
-        )
-        _render_html(
-            f"""
-            <div class="qr-legend">
-              <span><span class="qr-dot" style="background:{palette["route_main"]};"></span><strong>Rota calma</strong></span>
-              <span><span class="qr-dot" style="background:{palette["route_alt"]};"></span>Alternativa</span>
-              {calm_legend}
-              {hotspot_legend}
-              <span><span class="qr-dot" style="background:#DC2626;"></span>Sobrecarga pessoal</span>
-              <span><span class="qr-dot" style="background:#0F766E;"></span>Refúgio pessoal</span>
-            </div>
-            """
-        )
+                bars_html = (
+                    _render_compare_bar_html("Conforto sonoro:", sound_comfort_pct, "#14B8A6", palette)
+                    + _render_compare_bar_html("Fluxo de pessoas:", crowd_comfort_pct, "#A855F7", palette)
+                    + _render_compare_bar_html("Zonas calmas / refúgios:", refuge_pct, "#10B981", palette)
+                )
 
-    # Previsão Sensorial em grade de 2 colunas abaixo do mapa
-    if not focus_mode and chosen.timeline:
-        _render_html('<div style="height:0.7rem;"></div>')
-        st.markdown("#### Seu trajeto • Previsão Sensorial")
-        st.caption("Veja antes de sair como será cada trecho do caminho selecionado.")
-        border_map = {
-            "calmo": palette["good"],
-            "moderado": palette["accent"],
-            "atencao": palette["warn"],
-        }
-        sc1, sc2 = st.columns(2, gap="medium")
-        for s_idx, cue in enumerate(chosen.timeline):
-            is_alert = cue.level == "atencao"
-            step_icon = "⚠️" if is_alert else "✓"
-            step_cls = "qr-step-alert" if is_alert else "qr-step-card"
-            extra_style = "" if is_alert else f' style="border-left-color:{border_map[cue.level]};"'
-            with (sc1 if s_idx % 2 == 0 else sc2):
                 _render_html(
                     f"""
-                    <div class="{step_cls}"{extra_style}>
-                      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.4rem;">
-                        <strong>{step_icon} {cue.order}. {html.escape(cue.street_name)} ({cue.distance_m} m)</strong>
-                        <span class="qr-tag qr-tag-alt">{html.escape(cue.level_label)}</span>
+                    <div class="{calm_box_cls}">
+                      <div class="qr-cmp-top">
+                        <span class="qr-cmp-pill-calm">✨ Rota Mais Calma (QRota)</span>
+                        {calm_on_map}
                       </div>
-                      <div style="font-size:0.86rem; color:{palette['muted']}; margin-top:0.22rem;">
-                        {html.escape(cue.tip)}
+                      <div class="qr-cmp-meta">
+                        <strong class="qr-cmp-time">🕒 {html.escape(calm_eval.duration_text)}</strong>
+                        <span class="qr-cmp-dist">{html.escape(calm_eval.distance_text)}</span>
+                      </div>
+                      <div class="qr-cmp-bars">{bars_html}</div>
+                    </div>
+
+                    <div class="{fast_box_cls}">
+                      <div class="qr-cmp-top">
+                        <span class="qr-cmp-pill-fast">⚡ Rota Mais Rápida</span>
+                        {fast_on_map}
+                      </div>
+                      <div class="qr-cmp-meta">
+                        <strong class="qr-cmp-time">🕒 {html.escape(fast_eval.duration_text)}</strong>
+                        <span class="qr-cmp-dist">{html.escape(fast_eval.distance_text)}</span>
+                      </div>
+                      <div class="qr-cmp-desc">
+                        Mais exposta a tráfego intenso e ruídos sonoros, indicada quando o tempo é a única prioridade.
                       </div>
                     </div>
                     """
+                )
+
+                if len(evaluations) >= 2:
+                    if st.button(
+                        f"Alternar exibição no mapa (atualmente: {active_label})",
+                        use_container_width=True,
+                        key="btn_toggle_map_route",
+                    ):
+                        st.session_state["manual_route_idx"] = fastest_idx if is_calm_active else recommended_idx
+                        st.session_state["routes_compared"] = True
+                        _persist_active_sky()
+                        st.rerun()
+
+                cta_walk, cta_gmaps = st.columns([1.1, 1.0], gap="small")
+                with cta_walk:
+                    if st.button("🧭 Iniciar caminho", type="primary", use_container_width=True, key="btn_start_walk"):
+                        st.session_state["walking_mode"] = True
+                        st.session_state["walk_step_idx"] = 0
+                        st.session_state["return_to_walking"] = False
+                        st.rerun()
+                with cta_gmaps:
+                    _active_osrm = state["osrm_routes"][min(active_idx, len(state["osrm_routes"]) - 1)]
+                    _gmaps_url = _build_google_maps_url(
+                        state["origin"],
+                        state["destination"],
+                        _active_osrm,
+                        _cur_tmode,
+                    )
+                    st.link_button("📱 Google Maps", _gmaps_url, use_container_width=True)
+
+                with st.expander("🧠 IA Sensorial e trecho a trecho", expanded=False):
+                    why_text = explain_recommendation(chosen, evaluations, weather, traffic, transport_mode=_cur_tmode)
+                    if ai_insight is not None and ml_prediction is not None:
+                        st.caption(
+                            f"IA Sensorial: {ai_insight.risk_badge} (confiança {ml_prediction.confidence_pct}%) • "
+                            f"{weather.condition_icon} {weather.temperature_c:.0f}°C"
+                        )
+                    st.caption(why_text)
+                    if holiday_ctx and holiday_ctx.is_holiday:
+                        st.caption(f"📅 Feriado: {holiday_ctx.name}")
+                    if festival_info.key != "nenhuma" and festival_info.sensory_tip:
+                        st.caption(f"✨ {festival_info.name}: {festival_info.sensory_tip}")
+                    if chosen.timeline:
+                        for cue in chosen.timeline:
+                            icon_c = "⚠️" if cue.level == "atencao" else "✓"
+                            st.caption(f"{icon_c} {cue.order}. {cue.street_name} ({cue.distance_m} m) — {cue.tip}")
+        else:
+            with st.container(border=True, key="card_route_pill_collapsed"):
+                if st.button(
+                    f"🧭 Ver Rotas Comparadas ({calm_eval.duration_text} • {calm_eval.distance_text})",
+                    use_container_width=True,
+                    key="btn_open_cmp",
+                ):
+                    st.session_state["show_route_summary"] = True
+                    st.rerun()
+
+    # 3. PAINEL FLUTUANTE DIREITO: CAMADAS DO MAPA + BOTÃO ÂMBAR REPORTAR CONDIÇÃO
+    if not focus_mode:
+        with st.container(key="qr_float_right"):
+            with st.container(border=True, key="qr_layers_box"):
+                _render_html(
+                    f'<div style="font-size:0.82rem; font-weight:700; color:{palette["text"]}; padding-bottom:0.42rem; margin-bottom:0.42rem; border-bottom:1px solid {palette["border"]};">🗂️ Camadas do Mapa</div>'
+                )
+                new_calm = st.checkbox(
+                    f"🟢 🌲 Zonas Calmas ({calm_count})",
+                    value=show_calm_zones,
+                    key="chk_layer_calm",
+                )
+                new_over = st.checkbox(
+                    f"🟠 ⚠️ Pontos de Sobrecarga ({overload_count})",
+                    value=bool(st.session_state.get("show_overload_zones", True)),
+                    key="chk_layer_overload",
+                )
+                if (
+                    new_calm != show_calm_zones
+                    or new_over != bool(st.session_state.get("show_overload_zones", True))
+                ):
+                    st.session_state["show_calm_zones"] = new_calm
+                    st.session_state["show_overload_zones"] = new_over
+                    st.rerun()
+
+            if st.button(
+                "⊕ Reportar condição",
+                use_container_width=True,
+                key="btn_open_report_modal",
+                help="Formulário rápido de 1 toque para avisar como está este local agora",
+            ):
+                _open_report_condition_modal(
+                    state.get("orig_name", ""),
+                    state["origin"],
+                    _cur_tmode,
+                    _persist_active_sky,
                 )

@@ -40,17 +40,17 @@ def _gps_locator_component_html(palette: Dict[str, Any], compact: bool = False) 
           justify-content: center;
           gap: 6px;
           width: 100%;
-          height: 41px;
-          padding: 0 12px;
+          height: 38px;
+          padding: 0 {"6px" if compact else "12px"};
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          border-radius: 999px;
-          border: 1.5px solid {palette["accent"]};
-          background: {palette["accent_soft"]};
+          border-radius: {"12px" if compact else "999px"};
+          border: 1.5px solid {palette["border"] if compact else palette["accent"]};
+          background: {palette["surface"] if compact else palette["accent_soft"]};
           color: {palette["accent"]};
           font-weight: 700;
-          font-size: 13.5px;
+          font-size: {"16px" if compact else "13.5px"};
           transition: opacity 0.15s ease;
         }}
         .gps-btn:hover {{ opacity: 0.9; }}
@@ -333,6 +333,7 @@ def render_leaflet_map(
     city_suggestions: Optional[List[Dict[str, Any]]] = None,
     live_checkins: Optional[Dict[str, Dict[str, Any]]] = None,
     show_inline_fs: bool = False,
+    full_bleed: bool = False,
 ) -> str:
     routes_js = []
     for i, r in enumerate(osrm_routes):
@@ -411,7 +412,7 @@ def render_leaflet_map(
           width: 100%;
           margin: 0;
           padding: 0;
-          border-radius: 22px;
+          border-radius: {"0px" if full_bleed else "22px"};
           background: {palette["surface_soft"]};
           font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }}
@@ -507,6 +508,25 @@ def render_leaflet_map(
           background: {palette["warn_soft"]};
           color: {palette["warn"]};
         }}
+        .qr-pop-chips {{
+          display: flex;
+          flex-wrap: wrap;
+          gap: 5px;
+          margin-top: 7px;
+        }}
+        .qr-pop-chip {{
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 3px 9px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 600;
+          background: {palette["surface_soft"]};
+          color: {palette["text"]};
+          border: 1px solid {palette["border"]};
+          white-space: nowrap;
+        }}
       </style>
     </head>
     <body>
@@ -529,7 +549,8 @@ def render_leaflet_map(
             setTimeout(() => map.invalidateSize(), 180);
           }});
         }}
-        const map = L.map('map', {{ zoomControl: true }}).setView([{center_lat}, {center_lon}], 14);
+        const map = L.map('map', {{ zoomControl: {'false' if full_bleed else 'true'} }}).setView([{center_lat}, {center_lon}], 14);
+        {'L.control.zoom({ position: "bottomleft" }).addTo(map);' if full_bleed else ''}
         const primaryTileUrl = '{palette["map_tiles"]}';
         const refTileUrl = '{palette.get("map_ref_tiles", "")}';
         const primaryAttr = '{palette.get("map_attribution", "&copy; OpenStreetMap &copy; Esri")}';
@@ -581,7 +602,7 @@ def render_leaflet_map(
             '⛰️ Topográfico (OpenTopoMap)': openTopoLayer
           }},
           null,
-          {{ collapsed: true, position: 'topright' }}
+          {{ collapsed: true, position: '{'bottomleft' if full_bleed else 'topright'}' }}
         ).addTo(map);
 
         const routes = {json.dumps(routes_js)};
@@ -640,26 +661,84 @@ def render_leaflet_map(
         L.marker([{origin[0]}, {origin[1]}], {{ icon: pinA }}).addTo(map).bindPopup('<strong>{"Você está aqui (GPS)" if is_gps_origin else "Ponto de partida"}</strong>');
         L.marker([{destination[0]}, {destination[1]}], {{ icon: pinB }}).addTo(map).bindPopup('<strong>Destino</strong>');
 
+        const CALM_PARK_CHIPS = [
+          '🌳 Boa sombra / arborizado',
+          '🧩 Espaço calmo e previsível',
+          '🪑 Bancos para sentar'
+        ];
+        const CALM_INDOOR_CHIPS = [
+          '🤫 Ambiente silencioso',
+          '❄️ Climatizado / fresco',
+          '🧩 Espaço calmo e previsível'
+        ];
+        const OVERLOAD_TRAFFIC_CHIPS = [
+          '🔊 Barulho forte / trânsito',
+          '👥 Muita gente / aglomeração',
+          '☀️ Luz ou sol muito intenso'
+        ];
+        const OVERLOAD_MARKET_CHIPS = [
+          '🔊 Barulho forte / trânsito',
+          '👥 Muita gente / aglomeração',
+          '👃 Cheiro forte'
+        ];
+        const OVERLOAD_QUEUE_CHIPS = [
+          '👥 Muita gente / aglomeração',
+          '🔊 Barulho forte / trânsito',
+          '⏱️ Fila ou espera imprevisível'
+        ];
+        const CALM_CHIPS = CALM_PARK_CHIPS;
+        const OVERLOAD_CHIPS = OVERLOAD_QUEUE_CHIPS;
+
+        const pickCalmMeta = (name, kind) => {{
+          const s = ((name || '') + ' ' + (kind || '')).toLowerCase();
+          if (s.includes('bibliot') || s.includes('museu') || s.includes('cultur') || s.includes('caf') || s.includes('livrar') || s.includes('igreja') || s.includes('galer')) {{
+            return {{ chips: CALM_INDOOR_CHIPS, hours: '🕒 Horário comercial (seg–sex)' }};
+          }}
+          return {{ chips: CALM_PARK_CHIPS, hours: '' }};
+        }};
+        const pickOverloadMeta = (name, kind) => {{
+          const s = ((name || '') + ' ' + (kind || '')).toLowerCase();
+          if (s.includes('mercad') || s.includes('feira') || s.includes('comérc') || s.includes('comerc')) {{
+            return {{ chips: OVERLOAD_MARKET_CHIPS, hours: '🕒 Pico sensorial: 9h–18h (dias úteis e sábado)' }};
+          }}
+          if (s.includes('terminal') || s.includes('estaç') || s.includes('estac') || s.includes('parada') || s.includes('ônibus') || s.includes('onibus') || s.includes('metrô') || s.includes('metro')) {{
+            return {{ chips: OVERLOAD_QUEUE_CHIPS, hours: '🕒 Pico sensorial: 7h–9h e 16h30–19h' }};
+          }}
+          return {{ chips: OVERLOAD_TRAFFIC_CHIPS, hours: '🕒 Pico sensorial: 7h–9h e 16h30–19h' }};
+        }};
+        const renderChips = (items) => {{
+          if (!items || !items.length) return '';
+          return '<div class="qr-pop-chips">' + items.map((t) => '<span class="qr-pop-chip">' + t + '</span>').join('') + '</div>';
+        }};
+
         const refuges = {json.dumps(refuges)};
         refuges.forEach((rf) => {{
+          const meta = pickCalmMeta(rf.name, rf.kind);
+          const hrsHtml = meta.hours ? ('<div style="font-size:11px;opacity:0.78;margin-top:6px;">' + meta.hours + '</div>') : '';
           L.circleMarker([rf.lat, rf.lon], {{
             radius: 6.5,
             color: '#14532D',
             weight: 1.5,
             fillColor: '#22C55E',
             fillOpacity: 0.9
-          }}).addTo(map).bindPopup('<strong>' + rf.name + '</strong><br>' + rf.kind + ' (ponto de pausa)');
+          }}).addTo(map).bindPopup(
+            '<strong>🌿 ' + rf.name + '</strong><br><span style="font-size:11.5px;opacity:0.82;">' + rf.kind + ' • Zona Calma</span>' + renderChips(meta.chips) + hrsHtml
+          );
         }});
 
         const hotspots = {json.dumps(hotspots_to_draw)};
         hotspots.forEach((hp) => {{
+          const meta = pickOverloadMeta(hp.name, hp.kind);
+          const hrsHtml = meta.hours ? ('<div style="font-size:11px;opacity:0.78;margin-top:6px;">' + meta.hours + '</div>') : '';
           L.circleMarker([hp.lat, hp.lon], {{
             radius: 4.5,
             color: '#9A3412',
             weight: 1,
             fillColor: '#F59E0B',
             fillOpacity: 0.72
-          }}).addTo(map).bindPopup('<strong>' + hp.name + '</strong><br>' + hp.kind);
+          }}).addTo(map).bindPopup(
+            '<strong>⚠️ ' + hp.name + '</strong><br><span style="font-size:11.5px;opacity:0.82;">' + hp.kind + ' • Ponto de Sobrecarga</span>' + renderChips(meta.chips) + hrsHtml
+          );
         }});
 
         const markedPlaces = {json.dumps(marked_to_draw)};
@@ -674,9 +753,11 @@ def render_leaflet_map(
             iconSize: [30, 30],
             iconAnchor: [15, 15]
           }});
-          const reasonsTxt = (mp.reasons && mp.reasons.length) ? ('<br><span style="font-size:11.5px;color:#475569;">' + mp.reasons.join(' • ') + '</span>') : '';
-          const noteTxt = mp.note ? ('<br><em style="font-size:11.5px;">' + mp.note + '</em>') : '';
-          L.marker([mp.lat, mp.lon], {{ icon: pin }}).addTo(map).bindPopup('<strong>' + glyph + ' ' + mp.name + '</strong><br><span>' + badge + '</span>' + reasonsTxt + noteTxt);
+          const chipsList = (mp.reasons && mp.reasons.length) ? mp.reasons : (isOverload ? OVERLOAD_CHIPS : CALM_CHIPS);
+          const noteTxt = mp.note ? ('<div style="font-size:11.5px;margin-top:6px;font-style:italic;">' + mp.note + '</div>') : '';
+          L.marker([mp.lat, mp.lon], {{ icon: pin }}).addTo(map).bindPopup(
+            '<strong>' + glyph + ' ' + mp.name + '</strong><br><span style="font-size:11.5px;opacity:0.82;">' + badge + '</span>' + renderChips(chipsList) + noteTxt
+          );
         }});
 
         const citySuggestions = {json.dumps(suggestions_to_draw)};
@@ -690,11 +771,11 @@ def render_leaflet_map(
             iconSize: [26, 26],
             iconAnchor: [13, 13]
           }});
-          const reasonsTxt = (sg.reasons && sg.reasons.length) ? ('<br><span style="font-size:11px;opacity:0.85;">' + sg.reasons.join(' • ') + '</span>') : '';
-          const peakTxt = sg.peak_hours ? ('<br><span style="font-size:11px;opacity:0.78;">🕒 ' + sg.peak_hours + '</span>') : '';
-          const liveTxt = sg.live ? ('<br><span class="qr-pop-live' + (sg.live_tone === 'sobrecarga' ? ' warn' : '') + '">🌡️ ' + sg.live + '</span>') : '';
+          const chipsList = (sg.reasons && sg.reasons.length) ? sg.reasons : (isOv ? OVERLOAD_CHIPS : CALM_CHIPS);
+          const peakTxt = sg.peak_hours ? ('<div style="font-size:11px;opacity:0.78;margin-top:5px;">🕒 ' + sg.peak_hours + '</div>') : '';
+          const liveTxt = sg.live ? ('<span class="qr-pop-live' + (sg.live_tone === 'sobrecarga' ? ' warn' : '') + '">🌡️ ' + sg.live + '</span>') : '';
           L.marker([sg.lat, sg.lon], {{ icon: pin }}).addTo(map).bindPopup(
-            '<strong>' + glyph + ' ' + sg.name + '</strong><br><span style="font-size:11.5px;opacity:0.85;">' + badge + '</span>' + reasonsTxt + peakTxt + liveTxt
+            '<strong>' + glyph + ' ' + sg.name + '</strong><br><span style="font-size:11.5px;opacity:0.82;">' + badge + '</span>' + renderChips(chipsList) + peakTxt + liveTxt
           );
         }});
 
