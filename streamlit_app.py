@@ -23,7 +23,17 @@ from src.graph_qubo import CandidateRoute, SensoryWeights, UrbanSegment
 from src.qaoa_router import optimize_calm_route
 import src.realtime_context as _rc
 import src.sensory_atmosphere as _sa
-from src.sky_storage import SKY_DECORATIONS, delete_sky, load_sky, sanitize_sky_slug, save_sky
+from src.sky_storage import (
+    HELPFUL_REASONS,
+    OVERLOAD_REASONS,
+    SKY_DECORATIONS,
+    create_marked_place,
+    delete_sky,
+    load_sky,
+    sanitize_sky_slug,
+    save_sky,
+    sky_exists,
+)
 from src.app_styles import build_app_css
 from src.map_and_widgets import (
     _comfort_ring_svg,
@@ -67,6 +77,7 @@ glare_label_pt = _rc.glare_label_pt
 infer_traffic_context = _rc.infer_traffic_context
 noise_label_pt = _rc.noise_label_pt
 traffic_label_pt = _rc.traffic_label_pt
+TRANSPORT_MODES = _rc.TRANSPORT_MODES
 
 EMOTIONAL_STATES = _sa.EMOTIONAL_STATES
 FESTIVALS = _sa.FESTIVALS
@@ -101,7 +112,29 @@ SENSORY_PROFILES: Dict[str, Tuple[int, int, int, int, str]] = {
     "Mais sombra": (7, 6, 9, 2, "Prioriza ruas arborizadas, praças e trechos com mais sombra."),
     "Menos sol e luz": (5, 5, 10, 2, "Reduz exposição à claridade intensa e reflexo de avenidas abertas."),
     "Chegar mais rápido": (4, 4, 3, 9, "Mantém o trajeto mais direto sem abrir mão do básico de conforto."),
+    "Mais rápido": (4, 4, 3, 9, "Mantém o trajeto mais direto sem abrir mão do básico de conforto."),
 }
+
+
+def _combine_active_filters(active_filters: List[str]) -> Tuple[int, int, int, int, str]:
+    """Combina 1 ou mais filtros sensoriais selecionados pelo usuário."""
+    valid = [f for f in active_filters if f in SENSORY_PROFILES]
+    if not valid or "Equilibrado" in valid and len(valid) == 1:
+        return SENSORY_PROFILES["Equilibrado"]
+    non_eq = [f for f in valid if f != "Equilibrado"]
+    if not non_eq:
+        return SENSORY_PROFILES["Equilibrado"]
+    noise_vals = [SENSORY_PROFILES[f][0] for f in non_eq]
+    crowd_vals = [SENSORY_PROFILES[f][1] for f in non_eq]
+    glare_vals = [SENSORY_PROFILES[f][2] for f in non_eq]
+    dist_vals = [SENSORY_PROFILES[f][3] for f in non_eq]
+    # Combina priorizando os picos escolhidos para que múltiplos filtros somem efeito real
+    c_noise = min(10, int(round(max(noise_vals) * 0.75 + (sum(noise_vals) / len(noise_vals)) * 0.25)))
+    c_crowd = min(10, int(round(max(crowd_vals) * 0.75 + (sum(crowd_vals) / len(crowd_vals)) * 0.25)))
+    c_glare = min(10, int(round(max(glare_vals) * 0.75 + (sum(glare_vals) / len(glare_vals)) * 0.25)))
+    c_dist = min(10, int(round(max(dist_vals) * 0.75 + (sum(dist_vals) / len(dist_vals)) * 0.25)))
+    desc = "Combinando: " + " + ".join(non_eq) + "."
+    return c_noise, c_crowd, c_glare, c_dist, desc
 
 CAA_QUICK_CARDS = [
     ("🔇 Preciso de um minuto em silêncio", "O som está forte para mim agora. Vou respirar um pouco e já volto."),
@@ -276,19 +309,28 @@ def geocode_address(query: str) -> Tuple[float, float, str]:
 
 @st.cache_data(ttl=600)
 def fetch_osrm_routes(
-    origin: Tuple[float, float], destination: Tuple[float, float]
+    origin: Tuple[float, float],
+    destination: Tuple[float, float],
+    osrm_profile: str = "foot",
 ) -> List[Dict[str, Any]]:
     lat1, lon1 = origin
     lat2, lon2 = destination
-    url = (
-        f"https://router.project-osrm.org/route/v1/foot/"
-        f"{lon1},{lat1};{lon2},{lat2}?alternatives=3&overview=full&geometries=geojson&steps=true"
-    )
-    data = _http_get_json(url)
-    routes = data.get("routes", [])
-    if not routes:
-        raise ValueError("Não encontramos um caminho a pé entre esses dois lugares.")
-    return routes
+    profiles_to_try = [osrm_profile] if osrm_profile == "foot" else [osrm_profile, "foot"]
+    last_err: Optional[Exception] = None
+    for prof in profiles_to_try:
+        url = (
+            f"https://router.project-osrm.org/route/v1/{prof}/"
+            f"{lon1},{lat1};{lon2},{lat2}?alternatives=3&overview=full&geometries=geojson&steps=true"
+        )
+        try:
+            data = _http_get_json(url)
+            routes = data.get("routes", [])
+            if routes:
+                return routes
+        except Exception as exc:
+            last_err = exc
+            continue
+    raise ValueError(f"Não encontramos um trajeto entre esses dois lugares. ({last_err or 'sem rotas'})")
 
 
 @st.cache_data(ttl=600)
@@ -412,23 +454,34 @@ if "pending_emotion_key" in st.session_state:
 st.session_state.setdefault("last_preset", "Recife: Marco Zero → Parque da Jaqueira")
 
 st.session_state.setdefault("map_expanded", False)
+st.session_state.setdefault("active_filters", ["Equilibrado"])
+st.session_state.setdefault("transport_mode", "caminhada")
 st.session_state.setdefault("sky_slug", "")
 st.session_state.setdefault("sky_bonus_drops", 0)
 st.session_state.setdefault("calm_note", "")
 st.session_state.setdefault("sky_loaded_once", False)
+st.session_state.setdefault("marked_places", [])
+st.session_state.setdefault("auth_entered", False)
 
 
 def _apply_sky_data(data: Dict[str, Any], slug: str) -> None:
     st.session_state["sky_slug"] = slug
+    st.session_state["auth_entered"] = True
     st.session_state["walks_logged"] = int(data.get("walks_logged", 0))
     st.session_state["pauses_logged"] = int(data.get("pauses_logged", 0))
     st.session_state["sky_bonus_drops"] = int(data.get("sky_bonus_drops", 0))
     st.session_state["routes_compared"] = bool(data.get("routes_compared", False))
     st.session_state["calm_note"] = str(data.get("calm_note", ""))
+    raw_places = data.get("marked_places")
+    st.session_state["marked_places"] = [p for p in raw_places if isinstance(p, dict)] if isinstance(raw_places, list) else []
     if data.get("emotion_key") in EMOTIONAL_STATES:
         st.session_state["emotion_key"] = data["emotion_key"]
     if data.get("profile_name") in SENSORY_PROFILES:
         st.session_state["profile_name"] = data["profile_name"]
+    if isinstance(data.get("active_filters"), list) and data["active_filters"]:
+        st.session_state["active_filters"] = [f for f in data["active_filters"] if f in SENSORY_PROFILES] or ["Equilibrado"]
+    if data.get("transport_mode") in TRANSPORT_MODES:
+        st.session_state["transport_mode"] = data["transport_mode"]
     for ck, cv in (data.get("checklist") or {}).items():
         if isinstance(ck, str) and ck.startswith("chk_"):
             st.session_state[ck] = bool(cv)
@@ -448,7 +501,10 @@ def _persist_active_sky() -> None:
             "routes_compared": bool(st.session_state.get("routes_compared", False)),
             "emotion_key": st.session_state.get("emotion_key", "calmo"),
             "profile_name": st.session_state.get("profile_name", "Equilibrado"),
+            "active_filters": list(st.session_state.get("active_filters", ["Equilibrado"])),
+            "transport_mode": st.session_state.get("transport_mode", "caminhada"),
             "calm_note": st.session_state.get("calm_note", ""),
+            "marked_places": list(st.session_state.get("marked_places", [])),
             "checklist": chk_dict,
         },
     )
@@ -460,11 +516,13 @@ if "ceu" in _qp_init and not st.session_state.get("sky_loaded_once"):
     _url_slug = sanitize_sky_slug(str(_qp_init["ceu"]))
     if _url_slug:
         st.session_state["sky_loaded_once"] = True
+        st.session_state["auth_entered"] = True
         _loaded = load_sky(_url_slug)
         if _loaded:
             _apply_sky_data(_loaded, _url_slug)
         else:
             st.session_state["sky_slug"] = _url_slug
+            _persist_active_sky()
 
 if "acao" in _qp_init:
     _act = str(_qp_init["acao"]).strip().lower()
@@ -530,14 +588,16 @@ with st.sidebar:
         key="profile_name",
         label_visibility="collapsed",
     )
-    def_noise, def_crowd, def_glare, def_dist, profile_desc = SENSORY_PROFILES[profile_name]
+    active_filters_now = st.session_state.get("active_filters", ["Equilibrado"])
+    def_noise, def_crowd, def_glare, def_dist, profile_desc = _combine_active_filters(active_filters_now)
+    _flt_key = "_".join(sorted(active_filters_now))
     st.caption(profile_desc)
 
     with st.expander("Personalizar prioridades"):
-        s_noise = st.slider("Evitar barulho de trânsito", 0, 10, min(10, def_noise + emo_info.noise_bonus), key=f"noise_{profile_name}_{emotion_key}")
-        s_crowd = st.slider("Evitar ruas muito cheias", 0, 10, min(10, def_crowd + emo_info.crowd_bonus), key=f"crowd_{profile_name}_{emotion_key}")
-        s_glare = st.slider("Evitar sol forte / claridade", 0, 10, min(10, def_glare + emo_info.glare_bonus), key=f"glare_{profile_name}_{emotion_key}")
-        s_dist = st.slider("Chegar mais rápido", 0, 10, def_dist, key=f"dist_{profile_name}_{emotion_key}")
+        s_noise = st.slider("Evitar barulho de trânsito", 0, 10, min(10, def_noise + emo_info.noise_bonus), key=f"noise_{_flt_key}_{emotion_key}")
+        s_crowd = st.slider("Evitar ruas muito cheias", 0, 10, min(10, def_crowd + emo_info.crowd_bonus), key=f"crowd_{_flt_key}_{emotion_key}")
+        s_glare = st.slider("Evitar sol forte / claridade", 0, 10, min(10, def_glare + emo_info.glare_bonus), key=f"glare_{_flt_key}_{emotion_key}")
+        s_dist = st.slider("Chegar mais rápido", 0, 10, def_dist, key=f"dist_{_flt_key}_{emotion_key}")
 
     st.markdown('<div class="qr-side-step">Conforto da tela</div>', unsafe_allow_html=True)
     theme_name = st.selectbox(
@@ -580,12 +640,97 @@ breath_anim = "none" if focus_mode else "breathCircle 12s ease-in-out infinite"
 _render_html(build_app_css(palette, font_px, root_html_px, focus_mode, breath_anim))
 
 # ---------------------------------------------------------------------------
+# Tela de Login simples e direta estilo Dontpad (sem senha, sem cadastro)
+# ---------------------------------------------------------------------------
+if not st.session_state.get("auth_entered", False):
+    _render_html('<div style="height:1.4rem;"></div>')
+    _, l_mid, _ = st.columns([0.85, 1.7, 0.85])
+    with l_mid:
+        _render_html(
+            f'''
+            <div class="qr-login-card">
+              <div style="display:flex; align-items:center; gap:0.85rem; margin-bottom:0.85rem;">
+                <div>{_qrota_logo_svg(palette)}</div>
+                <div>
+                  <div style="font-size:1.5rem; font-weight:800; color:{palette["text"]}; line-height:1.15;">QRota</div>
+                  <div style="font-size:0.88rem; color:{palette["muted"]};">Navegação sensorial no seu ritmo</div>
+                </div>
+              </div>
+              <div style="font-size:1.12rem; font-weight:700; color:{palette["text"]}; margin-bottom:0.35rem;">
+                Entre no seu Céu — simples como o Dontpad
+              </div>
+              <div style="font-size:0.9rem; color:{palette["muted"]}; line-height:1.52;">
+                Sem senha, sem e-mail e sem cadastro. Digite um nome só seu para guardar seus
+                <strong>espaços marcados</strong> (lugares que geram sobrecarga ou que ajudam), filtros e anotações — e apague tudo quando quiser.
+              </div>
+            </div>
+            '''
+        )
+        with st.container(border=True):
+            login_slug_raw = st.text_input(
+                "Nome da sua conta / Céu",
+                value=st.session_state.get("sky_slug", ""),
+                placeholder="Ex.: ceu-da-bia, meu-refugio, joao-recife",
+                key="login_sky_slug_input",
+            )
+            preview_slug = sanitize_sky_slug(login_slug_raw)
+            if preview_slug:
+                exists_now = sky_exists(preview_slug)
+                status_hint = (
+                    "✨ Conta encontrada — seus espaços e preferências serão carregados."
+                    if exists_now
+                    else "☁️ Nome livre — criaremos seu espaço agora automaticamente."
+                )
+                _render_html(
+                    f'<div class="qr-login-url-pill">🔗 qrota-app.streamlit.app/?ceu={html.escape(preview_slug)}</div>'
+                    f'<div style="font-size:0.82rem; color:{palette["muted"]}; margin:0.4rem 0 0.75rem 0;">{status_hint}</div>'
+                )
+            else:
+                _render_html(
+                    f'<div style="font-size:0.82rem; color:{palette["muted"]}; margin:0.15rem 0 0.75rem 0;">'
+                    'Dica: use um apelido fácil de lembrar. Qualquer pessoa que souber o link exato abre o mesmo espaço.</div>'
+                )
+
+            lb1, lb2 = st.columns([1.25, 1.0], gap="small")
+            with lb1:
+                if st.button("☁️ Entrar na minha conta", type="primary", use_container_width=True, key="btn_login_enter"):
+                    if not preview_slug:
+                        st.warning("Digite um nome curto (letras ou números) ou clique em entrar sem conta.")
+                    else:
+                        loaded = load_sky(preview_slug)
+                        if loaded:
+                            _apply_sky_data(loaded, preview_slug)
+                            st.toast(f"Bem-vindo(a) de volta ao Céu '{preview_slug}'! ☁️")
+                        else:
+                            st.session_state["sky_slug"] = preview_slug
+                            st.session_state["auth_entered"] = True
+                            _persist_active_sky()
+                            st.toast(f"Seu Céu '{preview_slug}' foi criado! ☁️")
+                        st.query_params["ceu"] = preview_slug
+                        st.rerun()
+            with lb2:
+                if st.button("Explorar sem conta agora", use_container_width=True, key="btn_login_guest"):
+                    st.session_state["auth_entered"] = True
+                    st.rerun()
+
+        _render_html(
+            f'''
+            <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:0.55rem; margin-top:0.85rem;">
+              <span class="qr-ctx-pill">📌 Marque locais de sobrecarga e o motivo</span>
+              <span class="qr-ctx-pill">🌿 Salve espaços que te ajudam</span>
+              <span class="qr-ctx-pill">🗑️ Apague tudo em 1 clique</span>
+            </div>
+            '''
+        )
+    st.stop()
+
+# ---------------------------------------------------------------------------
 # Barra superior fixa de navegação (estilo Web App / PWA — 100% unificada)
 # ---------------------------------------------------------------------------
 with st.container(border=True):
     st.markdown('<span class="qr-topnav-anchor"></span>', unsafe_allow_html=True)
-    nav_brand, nav_1, nav_2, nav_pausa, nav_3, nav_4, nav_foco, nav_txt = st.columns(
-        [1.85, 0.95, 0.95, 0.78, 0.85, 0.98, 0.75, 0.72], gap="small"
+    nav_brand, nav_1, nav_2, nav_pausa, nav_3, nav_4, nav_foco, nav_txt, nav_acc = st.columns(
+        [1.55, 0.88, 1.02, 0.74, 0.84, 0.92, 0.68, 0.68, 0.88], gap="small"
     )
     with nav_brand:
         _render_html(
@@ -613,7 +758,7 @@ with st.container(border=True):
             st.rerun()
     with nav_2:
         if st.button(
-            "Locais calmos",
+            "Locais & Espaços",
             type="primary" if _cur_view == "locais" else "secondary",
             use_container_width=True,
             key="nav_locais",
@@ -674,6 +819,18 @@ with st.container(border=True):
             st.session_state["large_font"] = not large_font
             st.toast("Texto ampliado ativado (A+) 🔎" if not large_font else "Tamanho de texto padrão restaurado")
             st.rerun()
+    with nav_acc:
+        _acc_slug = st.session_state.get("sky_slug", "")
+        _acc_lbl = f"👤 @{_acc_slug[:9]}" if _acc_slug else "🔑 Entrar"
+        if st.button(
+            _acc_lbl,
+            type="secondary",
+            use_container_width=True,
+            key="top_btn_account",
+            help="Trocar de conta ou entrar no seu Céu estilo Dontpad",
+        ):
+            st.session_state["auth_entered"] = False
+            st.rerun()
 
 # ---------------------------------------------------------------------------
 if focus_mode:
@@ -709,7 +866,9 @@ def _compute_and_store_route(orig_q: str, dest_q: str) -> None:
             else:
                 orig_lat, orig_lon, orig_name = geocode_address(orig_q)
             dest_lat, dest_lon, dest_name = geocode_address(dest_q)
-            osrm_routes = fetch_osrm_routes((orig_lat, orig_lon), (dest_lat, dest_lon))
+            t_mode = st.session_state.get("transport_mode", "caminhada")
+            t_cfg = TRANSPORT_MODES.get(t_mode, TRANSPORT_MODES["caminhada"])
+            osrm_routes = fetch_osrm_routes((orig_lat, orig_lon), (dest_lat, dest_lon), osrm_profile=t_cfg[1])
             refuges, hotspots = fetch_corridor_elements((orig_lat, orig_lon), (dest_lat, dest_lon))
 
             mid_lat = round((orig_lat + dest_lat) / 2.0, 3)
@@ -718,7 +877,7 @@ def _compute_and_store_route(orig_q: str, dest_q: str) -> None:
             traffic = infer_traffic_context(weather, hotspot_count=len(hotspots))
 
             evaluations: List[RouteEvaluation] = [
-                evaluate_osrm_route(i, r, refuges, hotspots, weather, traffic)
+                evaluate_osrm_route(i, r, refuges, hotspots, weather, traffic, transport_mode=t_mode)
                 for i, r in enumerate(osrm_routes)
             ]
 
@@ -785,7 +944,7 @@ def _compute_and_store_route(orig_q: str, dest_q: str) -> None:
             )
             chosen_idx = qaoa_idx if result.sensory_reduction_pct >= 0 else best_idx
 
-            st.session_state["qrota_key"] = ("v6", orig_q, dest_q, s_noise, s_crowd, s_glare, s_dist)
+            st.session_state["qrota_key"] = ("v7", orig_q, dest_q, s_noise, s_crowd, s_glare, s_dist, st.session_state.get("transport_mode", "caminhada"))
             st.session_state["manual_route_idx"] = None
             st.session_state["walk_step_idx"] = 0
             st.session_state["qrota_state"] = {
@@ -808,7 +967,7 @@ def _compute_and_store_route(orig_q: str, dest_q: str) -> None:
         )
 
 
-current_query_key = ("v6", origin_text, dest_text, s_noise, s_crowd, s_glare, s_dist)
+current_query_key = ("v7", origin_text, dest_text, s_noise, s_crowd, s_glare, s_dist, st.session_state.get("transport_mode", "caminhada"))
 if st.session_state.get("qrota_key") != current_query_key:
     _compute_and_store_route(origin_text, dest_text)
 
@@ -846,10 +1005,19 @@ if state:
     chosen_seg = chosen.candidate.segments[0]
     map_selected_idx = min(active_idx, len(state["osrm_routes"]) - 1)
 
+    _cur_tmode = st.session_state.get("transport_mode", "caminhada")
+    _cur_tcfg = TRANSPORT_MODES.get(_cur_tmode, TRANSPORT_MODES["caminhada"])
+    _mode_pill = f'<span class="qr-ctx-pill">{html.escape(_cur_tcfg[0])} • {html.escape(_cur_tcfg[3])}</span>'
     _weather_pill = f'<span class="qr-ctx-pill">{weather.condition_icon} {weather.temperature_c:.0f}°C • {html.escape(weather.condition_label)}</span>'
     _light_pill = f'<span class="qr-ctx-pill">☀️ {html.escape(traffic.light_label)}</span>'
     _traffic_pill = f'<span class="qr-ctx-pill">🚶 {html.escape(traffic.label)}</span>'
     _season_chip = f'<span class="qr-ctx-pill">{season_info.icon} {html.escape(season_info.name)}</span>' if not focus_mode else ""
+    _marked_list = list(st.session_state.get("marked_places", []))
+    _marked_chip = (
+        f'<span class="qr-ctx-pill">📌 {len(_marked_list)} {"espaço marcado" if len(_marked_list) == 1 else "espaços marcados"}</span>'
+        if _marked_list
+        else ""
+    )
     _journey_chip = (
         f'<span class="qr-ctx-pill">💧 {journey.drops} • {html.escape(journey.level_name)}</span>'
         if not focus_mode
@@ -980,6 +1148,8 @@ if state:
                 is_gps_origin=gps_active,
                 walking_mode=True,
                 walk_progress_ratio=walk_ratio,
+                speed_m_per_min=_cur_tcfg[2],
+                marked_places=_marked_list,
             )
             components.html(map_html, height=430)
 
@@ -1042,7 +1212,7 @@ if state:
             # Barra horizontal compacta de trajeto (aproveita 100% da largura)
             with st.container(border=True):
                 st.markdown('<span class="qr-plan-card-anchor"></span>', unsafe_allow_html=True)
-                rb1, rb2, rb3, rb4, rb5 = st.columns([1.85, 1.85, 1.25, 0.55, 1.1], gap="small")
+                rb1, rb2, rb3, rb4, rb5 = st.columns([1.75, 1.75, 1.35, 0.52, 1.05], gap="small")
                 with rb1:
                     orig_val = st.text_input(
                         "De onde você sai:",
@@ -1057,7 +1227,7 @@ if state:
                     )
                 with rb3:
                     st.markdown('<div style="height:1.62rem;"></div>', unsafe_allow_html=True)
-                    components.html(_gps_locator_component_html(palette), height=46)
+                    components.html(_gps_locator_component_html(palette), height=48)
                 with rb4:
                     st.markdown('<div style="height:1.62rem;"></div>', unsafe_allow_html=True)
                     if st.button("⇄", use_container_width=True, key="btn_swap_main", help="Trocar partida e destino"):
@@ -1075,44 +1245,84 @@ if state:
                         st.toast("Caminho atualizado no mapa! 🗺️")
                         st.rerun()
 
+                # Linha 2: Formato de locomoção (6 opções) + Trajetos prontos
+                t_mode_cur = st.session_state.get("transport_mode", "caminhada")
+                t_keys = list(TRANSPORT_MODES.keys())
+                mcols = st.columns([1.0, 0.9, 0.95, 1.25, 0.85, 0.85, 1.85], gap="small")
+                for idx_m, mk in enumerate(t_keys):
+                    m_lbl = TRANSPORT_MODES[mk][0]
+                    is_m = (t_mode_cur == mk)
+                    with mcols[idx_m]:
+                        if st.button(
+                            m_lbl,
+                            type="primary" if is_m else "secondary",
+                            use_container_width=True,
+                            key=f"mode_btn_{mk}",
+                            help=TRANSPORT_MODES[mk][4],
+                        ):
+                            st.session_state["transport_mode"] = mk
+                            _persist_active_sky()
+                            st.toast(f"Modo alterado para {m_lbl}")
+                            st.rerun()
+                with mcols[6]:
+                    preset_options = ["Trajetos prontos..."] + list(PRESET_TRIPS.keys())
+                    cur_preset = st.session_state.get("last_preset", "Trajetos prontos...")
+                    preset_idx = preset_options.index(cur_preset) if cur_preset in preset_options else 0
+                    preset_choice = st.selectbox(
+                        "Trajetos prontos",
+                        options=preset_options,
+                        index=preset_idx,
+                        label_visibility="collapsed",
+                    )
+                    if preset_choice != "Trajetos prontos..." and st.session_state.get("last_preset") != preset_choice:
+                        p_orig, p_dest = PRESET_TRIPS[preset_choice]
+                        st.session_state["pending_orig"] = p_orig
+                        st.session_state["pending_dest"] = p_dest
+                        st.session_state["last_preset"] = preset_choice
+                        st.session_state["gps_origin_coords"] = None
+                        st.rerun()
+
+                # Linha 3: Filtros sensoriais combináveis (pode ativar 1 ou vários ao mesmo tempo)
                 if not focus_mode:
                     quick_profiles = [
-                        ("Mais silêncio", "🔊 Mais silêncio"),
-                        ("Menos multidão", "👥 Menos multidão"),
+                        ("Mais silêncio", "🔊 Silêncio"),
+                        ("Menos multidão", "👥 Menos gente"),
                         ("Mais sombra", "🌳 Mais sombra"),
+                        ("Mais rápido", "⚡ Mais rápido"),
                         ("Equilibrado", "⚖️ Equilibrado"),
                     ]
-                    fcols = st.columns([1, 1, 1, 1, 1.55], gap="small")
+                    active_flts = list(st.session_state.get("active_filters", ["Equilibrado"]))
+                    fcols = st.columns([1.0, 1.08, 1.05, 1.0, 1.02, 1.65], gap="small")
                     for idx_p, (p_key, p_lbl) in enumerate(quick_profiles):
-                        is_sel = st.session_state["profile_name"] == p_key
+                        is_sel = p_key in active_flts
                         with fcols[idx_p]:
                             if st.button(
                                 f"{p_lbl} ✓" if is_sel else p_lbl,
                                 type="primary" if is_sel else "secondary",
                                 use_container_width=True,
                                 key=f"chip_prof_{idx_p}",
+                                help="Você pode ativar vários filtros ao mesmo tempo",
                             ):
-                                st.session_state["pending_profile_name"] = p_key
+                                if p_key == "Equilibrado":
+                                    new_flts = ["Equilibrado"]
+                                else:
+                                    base = [x for x in active_flts if x != "Equilibrado"]
+                                    if p_key in base:
+                                        base.remove(p_key)
+                                    else:
+                                        base.append(p_key)
+                                    new_flts = base if base else ["Equilibrado"]
+                                st.session_state["active_filters"] = new_flts
+                                st.session_state["pending_profile_name"] = new_flts[0]
                                 _persist_active_sky()
-                                st.toast(f"Filtro '{p_key}' aplicado 🌿")
+                                st.toast("Filtros ativos: " + " + ".join(new_flts) + " 🌿")
                                 st.rerun()
-                    with fcols[4]:
-                        preset_options = ["Trajetos prontos..."] + list(PRESET_TRIPS.keys())
-                        cur_preset = st.session_state.get("last_preset", "Trajetos prontos...")
-                        preset_idx = preset_options.index(cur_preset) if cur_preset in preset_options else 0
-                        preset_choice = st.selectbox(
-                            "Trajetos prontos",
-                            options=preset_options,
-                            index=preset_idx,
-                            label_visibility="collapsed",
+                    with fcols[5]:
+                        flt_summary = " + ".join(active_flts)
+                        _render_html(
+                            f'<div style="font-size:0.78rem; color:{palette["muted"]}; padding-top:0.55rem; text-align:right;">'
+                            f'Filtros combinados: <strong style="color:{palette["accent"]};">{html.escape(flt_summary)}</strong></div>'
                         )
-                        if preset_choice != "Trajetos prontos..." and st.session_state.get("last_preset") != preset_choice:
-                            p_orig, p_dest = PRESET_TRIPS[preset_choice]
-                            st.session_state["pending_orig"] = p_orig
-                            st.session_state["pending_dest"] = p_dest
-                            st.session_state["last_preset"] = preset_choice
-                            st.session_state["gps_origin_coords"] = None
-                            st.rerun()
 
             # Área principal: Mapa em destaque (68% ou 100% em tela cheia)
             map_expanded = bool(st.session_state.get("map_expanded", False))
@@ -1121,10 +1331,12 @@ if state:
                 _render_html(
                     f"""
                     <div class="qr-ctx-pill-row" style="justify-content:flex-start; margin-bottom:0.3rem;">
+                      {_mode_pill}
                       {_weather_pill}
                       {_light_pill}
                       {_traffic_pill}
                       {_season_chip}
+                      {_marked_chip}
                       {_journey_chip}
                     </div>
                     """
@@ -1146,6 +1358,8 @@ if state:
                     palette,
                     show_hotspots=not focus_mode,
                     is_gps_origin=gps_active,
+                    speed_m_per_min=_cur_tcfg[2],
+                    marked_places=_marked_list,
                 )
                 components.html(map_html, height=670)
                 mc1, mc2, mc3 = st.columns([1.4, 1.0, 1.0], gap="small")
@@ -1176,6 +1390,8 @@ if state:
                         palette,
                         show_hotspots=not focus_mode,
                         is_gps_origin=gps_active,
+                        speed_m_per_min=_cur_tcfg[2],
+                        marked_places=_marked_list,
                     )
                     components.html(map_html, height=565)
 
@@ -1190,13 +1406,15 @@ if state:
                           <span><span class="qr-dot" style="background:{palette["route_main"]};"></span><strong>Caminho selecionado</strong></span>
                           <span><span class="qr-dot" style="background:{palette["route_alt"]};"></span>Outra opção</span>
                           <span><span class="qr-dot" style="background:#22C55E;"></span>Praças, parques e bibliotecas</span>
+                          <span><span class="qr-dot" style="background:#DC2626;"></span>Meus locais de sobrecarga</span>
+                          <span><span class="qr-dot" style="background:#0F766E;"></span>Meus locais que ajudam</span>
                           {hotspot_legend}
                         </div>
                         """
                     )
 
                 with col_panel:
-                    why_text = explain_recommendation(chosen, evaluations, weather, traffic)
+                    why_text = explain_recommendation(chosen, evaluations, weather, traffic, transport_mode=_cur_tmode)
                     noise_ratio = max(0.08, min(1.0, (chosen_seg.noise_db - 42.0) / 44.0))
                     route_badge = (
                         f"{chosen.comfort_label} • Recomendado"
@@ -1334,11 +1552,126 @@ if state:
                 palette,
                 show_hotspots=False,
                 is_gps_origin=gps_active,
+                speed_m_per_min=_cur_tcfg[2],
+                marked_places=_marked_list,
             )
             components.html(refuge_map_html, height=340)
 
         with col_r2:
-            st.markdown("### 🪑 Pontos de descanso encontrados")
+            st.markdown("### 📌 Marcar espaço na sua conta")
+            st.caption("Registre lugares que geram sobrecarga (e o motivo) ou espaços que te ajudam. Eles aparecem no seu mapa!")
+            with st.container(border=True):
+                sp_kind_lbl = st.radio(
+                    "Tipo de espaço",
+                    options=["⚠️ Gera sobrecarga", "🌿 Espaço que ajuda"],
+                    horizontal=True,
+                    label_visibility="collapsed",
+                    key="mark_space_kind",
+                )
+                is_ov = sp_kind_lbl.startswith("⚠️")
+                sp_name = st.text_input(
+                    "Nome ou endereço do espaço:",
+                    placeholder="Ex.: Praça de alimentação do Shopping, Biblioteca da Jaqueira...",
+                    key="mark_space_name",
+                )
+                sp_reasons = st.multiselect(
+                    "Motivos / características sensoriais:",
+                    options=OVERLOAD_REASONS if is_ov else HELPFUL_REASONS,
+                    placeholder="Escolha 1 ou mais motivos...",
+                    key=f"mark_space_reasons_{'ov' if is_ov else 'ok'}",
+                )
+                sp_note = st.text_input(
+                    "Observação pessoal (opcional):",
+                    placeholder="Ex.: Evitar depois das 17h / Banco ótimo na sombra",
+                    key="mark_space_note",
+                )
+                if st.button("💾 Salvar espaço na minha conta", type="primary", use_container_width=True, key="btn_save_marked_space"):
+                    if not sp_name.strip():
+                        st.warning("Digite o nome ou endereço do espaço antes de salvar.")
+                    else:
+                        g_lat, g_lon = None, None
+                        try:
+                            g_lat, g_lon, _ = geocode_address(sp_name.strip())
+                        except Exception:
+                            g_lat, g_lon = None, None
+                        new_item = create_marked_place(
+                            name=sp_name.strip(),
+                            kind="sobrecarga" if is_ov else "ajuda",
+                            reasons=sp_reasons,
+                            note=sp_note.strip(),
+                            lat=g_lat,
+                            lon=g_lon,
+                        )
+                        cur_places = list(st.session_state.get("marked_places", []))
+                        cur_places.insert(0, new_item)
+                        st.session_state["marked_places"] = cur_places
+                        st.session_state["sky_bonus_drops"] = int(st.session_state.get("sky_bonus_drops", 0)) + 5
+                        _persist_active_sky()
+                        st.toast("Espaço salvo na sua conta (+5 gotinhas)! 📌")
+                        st.rerun()
+                if not st.session_state.get("sky_slug"):
+                    st.caption("Você está sem conta ativa — entre com um nome estilo Dontpad no botão 🔑 Entrar no topo para guardar para sempre.")
+
+        # Seção Meus Espaços Marcados (grade de 2 colunas com filtro e remoção)
+        _render_html('<div style="height:0.65rem;"></div>')
+        st.markdown("### 🗂️ Meus espaços marcados")
+        if _marked_list:
+            flt_sp = st.radio(
+                "Filtrar espaços",
+                options=["Todos", "⚠️ Sobrecarga", "🌿 Me ajudam"],
+                horizontal=True,
+                label_visibility="collapsed",
+                key="filter_marked_spaces",
+            )
+            shown_spaces = [
+                mp for mp in _marked_list
+                if flt_sp == "Todos"
+                or (flt_sp.startswith("⚠️") and mp.get("kind") == "sobrecarga")
+                or (flt_sp.startswith("🌿") and mp.get("kind") != "sobrecarga")
+            ]
+            if shown_spaces:
+                mc_l, mc_r = st.columns(2, gap="medium")
+                for idx_s, mp in enumerate(shown_spaces):
+                    is_ov_card = mp.get("kind") == "sobrecarga"
+                    card_cls = "qr-space-card qr-space-overload" if is_ov_card else "qr-space-card qr-space-help"
+                    badge_txt = "⚠️ Gera sobrecarga" if is_ov_card else "🌿 Espaço que ajuda"
+                    map_badge = " • 📍 No mapa" if (mp.get("lat") is not None and mp.get("lon") is not None) else ""
+                    chips_html = "".join(
+                        f'<span class="qr-reason-chip">{html.escape(str(r))}</span>'
+                        for r in (mp.get("reasons") or [])
+                    )
+                    note_html = (
+                        f'<div style="font-size:0.84rem; color:{palette["muted"]}; margin-top:0.35rem;">{html.escape(str(mp.get("note", "")))}</div>'
+                        if mp.get("note")
+                        else ""
+                    )
+                    with (mc_l if idx_s % 2 == 0 else mc_r):
+                        _render_html(
+                            f'''
+                            <div class="{card_cls}">
+                              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.35rem;">
+                                <strong style="font-size:0.96rem; color:{palette["text"]};">{html.escape(str(mp.get("name", "")))}</strong>
+                                <span style="font-size:0.78rem; font-weight:700; color:{palette["muted"]};">{badge_txt}{map_badge}</span>
+                              </div>
+                              <div style="margin-top:0.25rem;">{chips_html}</div>
+                              {note_html}
+                            </div>
+                            '''
+                        )
+                        if st.button("🗑️ Remover", key=f"del_space_{mp.get('id', idx_s)}"):
+                            st.session_state["marked_places"] = [
+                                x for x in _marked_list if x.get("id") != mp.get("id")
+                            ]
+                            _persist_active_sky()
+                            st.toast("Espaço removido da sua conta.")
+                            st.rerun()
+            else:
+                st.caption("Nenhum espaço marcado nessa categoria ainda.")
+        else:
+            st.caption("Você ainda não marcou nenhum espaço. Use o formulário acima para registrar locais que geram sobrecarga ou que te trazem calma.")
+
+        _render_html('<div style="height:0.65rem;"></div>')
+        with st.expander("🪑 Pontos de descanso encontrados automaticamente no trajeto", expanded=False):
             if state["refuges"]:
                 st.caption(f"Encontramos {len(state['refuges'])} espaços tranquilos perto do seu trajeto.")
                 cards = "".join(
@@ -1474,6 +1807,7 @@ if state:
                     st.session_state["pauses_logged"] = 0
                     st.session_state["sky_bonus_drops"] = 0
                     st.session_state["calm_note"] = ""
+                    st.session_state["marked_places"] = []
                     try:
                         if "ceu" in st.query_params:
                             del st.query_params["ceu"]
