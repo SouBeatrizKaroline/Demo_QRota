@@ -23,6 +23,18 @@ from src.graph_qubo import CandidateRoute, SensoryWeights, UrbanSegment
 from src.qaoa_router import optimize_calm_route
 import src.realtime_context as _rc
 import src.sensory_atmosphere as _sa
+from src.sky_storage import SKY_DECORATIONS, delete_sky, load_sky, sanitize_sky_slug, save_sky
+from src.app_styles import build_app_css
+from src.map_and_widgets import (
+    _comfort_ring_svg,
+    _floating_cloud_mascot_html,
+    _gps_locator_component_html,
+    _meter_html,
+    _qrota_logo_svg,
+    _timeline_strip_html,
+    render_leaflet_map,
+)
+from src.ui_components import _interactive_pause_studio_html, _interactive_sky_canvas_html
 
 # Garante recarga segura dos submódulos durante hot-reload no Streamlit Cloud
 if not all(hasattr(_rc, _sym) for _sym in ("RouteStepCue", "build_mascot_message", "format_duration_pt", "format_km_pt")):
@@ -262,185 +274,6 @@ def geocode_address(query: str) -> Tuple[float, float, str]:
     return float(item["lat"]), float(item["lon"]), str(item.get("display_name", query))
 
 
-def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
-    """Botão nativo de GPS do navegador (100% sem chave de API) com fallback seguro."""
-    return f"""
-    <!DOCTYPE html>
-    <html lang="pt-BR">
-    <head>
-      <meta charset="utf-8" />
-      <style>
-        html, body {{
-          margin: 0;
-          padding: 0;
-          background: transparent;
-          font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        }}
-        .gps-wrap {{
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: 8px;
-        }}
-        .gps-btn {{
-          appearance: none;
-          cursor: pointer;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 7px;
-          width: 100%;
-          min-height: 40px;
-          padding: 8px 14px;
-          border-radius: 14px;
-          border: 1.5px solid {palette["accent"]};
-          background: {palette["accent_soft"]};
-          color: {palette["accent"]};
-          font-weight: 700;
-          font-size: 13.5px;
-          transition: opacity 0.15s ease;
-        }}
-        .gps-btn:hover {{ opacity: 0.9; }}
-        .gps-status {{
-          width: 100%;
-          font-size: 12px;
-          color: {palette["muted"]};
-          line-height: 1.35;
-          margin-top: 2px;
-        }}
-        .gps-actions {{
-          display: flex;
-          flex-wrap: wrap;
-          gap: 6px;
-          margin-top: 4px;
-        }}
-        .gps-mini {{
-          display: inline-block;
-          text-decoration: none;
-          cursor: pointer;
-          border: 1px solid {palette["accent"]};
-          background: {palette["surface"]};
-          color: {palette["accent"]};
-          border-radius: 999px;
-          padding: 4px 10px;
-          font-size: 11.5px;
-          font-weight: 700;
-        }}
-      </style>
-    </head>
-    <body>
-      <div class="gps-wrap">
-        <button id="gpsBtn" class="gps-btn" type="button">📍 Usar minha localização atual</button>
-        <div id="gpsStatus" class="gps-status"></div>
-      </div>
-      <script>
-        const btn = document.getElementById('gpsBtn');
-        const statusEl = document.getElementById('gpsStatus');
-
-        function buildTargetUrl(lat, lon, addr) {{
-          let base = '';
-          try {{
-            base = window.top.location.origin + window.top.location.pathname;
-          }} catch (e1) {{
-            try {{
-              base = window.parent.location.origin + window.parent.location.pathname;
-            }} catch (e2) {{
-              if (document.referrer) {{
-                base = document.referrer.split('?')[0];
-              }}
-            }}
-          }}
-          if (!base) return '';
-          const qs = new URLSearchParams({{
-            my_lat: lat.toFixed(6),
-            my_lon: lon.toFixed(6),
-            my_addr: addr
-          }});
-          return base + '?' + qs.toString();
-        }}
-
-        btn.addEventListener('click', () => {{
-          if (!navigator.geolocation) {{
-            statusEl.textContent = 'Seu navegador não suporta localização automática. Digite seu endereço acima.';
-            return;
-          }}
-          btn.disabled = true;
-          btn.textContent = '📡 Localizando você...';
-          statusEl.textContent = 'Permita o acesso à localização no aviso do navegador.';
-
-          navigator.geolocation.getCurrentPosition(
-            async (pos) => {{
-              const lat = pos.coords.latitude;
-              const lon = pos.coords.longitude;
-              let addr = lat.toFixed(5) + ', ' + lon.toFixed(5);
-              try {{
-                const resp = await fetch(
-                  'https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=pt-BR&lat='
-                  + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon)
-                );
-                if (resp.ok) {{
-                  const data = await resp.json();
-                  const a = data.address || {{}};
-                  const road = a.road || a.pedestrian || a.neighbourhood || a.suburb;
-                  const sub = a.suburb || a.neighbourhood;
-                  const city = a.city || a.town || a.municipality || a.state;
-                  const parts = [road, sub !== road ? sub : null, city].filter(Boolean);
-                  if (parts.length > 0) addr = parts.join(', ');
-                }}
-              }} catch (err) {{}}
-
-              const targetUrl = buildTargetUrl(lat, lon, addr);
-              let navigated = false;
-              if (targetUrl) {{
-                try {{
-                  window.top.location.href = targetUrl;
-                  navigated = true;
-                }} catch (e1) {{
-                  try {{
-                    window.parent.location.href = targetUrl;
-                    navigated = true;
-                  }} catch (e2) {{}}
-                }}
-              }}
-
-              btn.disabled = false;
-              btn.textContent = '📍 Localização pronta';
-              if (!navigated) {{
-                const safeAddr = addr.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                const applyLink = targetUrl
-                  ? '<a class="gps-mini" href="' + targetUrl + '" target="_top">Aplicar na partida</a>'
-                  : '';
-                statusEl.innerHTML =
-                  'Encontrado: <strong>' + safeAddr + '</strong>' +
-                  '<div class="gps-actions">' + applyLink +
-                  '<button class="gps-mini" id="copyGpsBtn" type="button">Copiar endereço</button></div>';
-                const copyBtn = document.getElementById('copyGpsBtn');
-                if (copyBtn) {{
-                  copyBtn.addEventListener('click', () => {{
-                    navigator.clipboard && navigator.clipboard.writeText(addr);
-                    copyBtn.textContent = 'Copiado ✓';
-                  }});
-                }}
-              }}
-            }},
-            (err) => {{
-              btn.disabled = false;
-              btn.textContent = '📍 Usar minha localização atual';
-              if (err && err.code === 1) {{
-                statusEl.textContent = 'Permissão negada no navegador. Você pode digitar sua rua ou bairro no campo acima.';
-              }} else {{
-                statusEl.textContent = 'Não foi possível obter o GPS agora. Digite seu ponto de partida acima.';
-              }}
-            }},
-            {{ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }}
-          );
-        }});
-      </script>
-    </body>
-    </html>
-    """
-
-
 @st.cache_data(ttl=600)
 def fetch_osrm_routes(
     origin: Tuple[float, float], destination: Tuple[float, float]
@@ -538,310 +371,6 @@ def cached_realtime_weather(lat_r: float, lon_r: float) -> RealtimeWeather:
     return fetch_realtime_weather(lat_r, lon_r)
 
 
-def _qrota_logo_svg(palette: Dict[str, Any]) -> str:
-    """Logotipo oficial QRota: nuvem orgânica com caminho sinuoso aberto na base."""
-    stroke = palette["accent"]
-    fill_start = "#FAF8F5" if not palette["is_dark"] else palette["surface_soft"]
-    fill_end = "#B9D1C0" if not palette["is_dark"] else palette["accent_soft"]
-    return (
-        '<svg width="46" height="38" viewBox="0 0 120 96" fill="none" role="img" aria-label="Logo QRota">'
-        '<defs>'
-        '<linearGradient id="qrLogoSage" x1="30%" y1="10%" x2="85%" y2="90%">'
-        f'<stop offset="0%" stop-color="{fill_start}"/>'
-        f'<stop offset="100%" stop-color="{fill_end}"/>'
-        '</linearGradient>'
-        '</defs>'
-        f'<path d="M29 73 C14 73 7 62 9 50 C11 39 19 32 30 32 C35 16 50 8 66 11 '
-        f'C80 14 91 24 93 38 C104 40 111 49 109 60 C107 68 99 73 88 73 L74 73" '
-        f'fill="url(#qrLogoSage)" stroke="{stroke}" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>'
-        f'<path d="M28 89 C30 75 47 72 52 63 C56 55 43 49 48 42 C52 36 62 35 71 34" '
-        f'stroke="{stroke}" stroke-width="5.0" stroke-linecap="round" fill="none"/>'
-        f'<path d="M72 89 C67 80 57 78 63 69 C69 61 81 58 79 49 C78 44 73 41 66 39" '
-        f'stroke="{stroke}" stroke-width="5.0" stroke-linecap="round" fill="none"/>'
-        "</svg>"
-    )
-
-
-def _comfort_ring_svg(score: int, palette: Dict[str, Any]) -> str:
-    """Anel circular estilo app web moderno para o índice de conforto."""
-    pct = max(0, min(100, int(score)))
-    radius = 30
-    circ = 2 * 3.14159265 * radius
-    dash = circ * (pct / 100.0)
-    calm_ring = palette.get("eucalyptus", palette["accent"])
-    ring_color = calm_ring if pct >= 50 else palette["warn"]
-    return (
-        f'<svg width="78" height="78" viewBox="0 0 78 78" role="img" aria-label="Conforto {pct} de 100">'
-        f'<circle cx="39" cy="39" r="{radius}" fill="none" stroke="{palette["surface_soft"]}" stroke-width="6.5"/>'
-        f'<circle cx="39" cy="39" r="{radius}" fill="none" stroke="{ring_color}" stroke-width="6.5" '
-        f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {circ:.1f}" transform="rotate(-90 39 39)"/>'
-        f'<text x="39" y="37" text-anchor="middle" font-family="Lexend, sans-serif" font-size="13.5" font-weight="700" fill="{palette["text"]}">{pct} <tspan font-size="9.5" font-weight="500" fill="{palette["muted"]}">/ 100</tspan></text>'
-        f'<text x="39" y="50" text-anchor="middle" font-family="Lexend, sans-serif" font-size="9.2" font-weight="500" fill="{palette["muted"]}">Conforto</text>'
-        f"</svg>"
-    )
-
-
-def _meter_html(label: str, value_text: str, ratio_0_1: float, palette: Dict[str, Any]) -> str:
-    pct = int(round(max(8.0, min(100.0, ratio_0_1 * 100.0))))
-    euc = palette.get("eucalyptus", palette["accent"])
-    bar_color = euc if ratio_0_1 < 0.68 else palette["warn"]
-    return (
-        f'<div class="qr-meter">'
-        f'<div class="qr-meter-head"><span>{html.escape(label)}</span><strong>{html.escape(value_text)}</strong></div>'
-        f'<div class="qr-meter-track"><div class="qr-meter-fill" style="width:{pct}%; background:{bar_color};"></div></div>'
-        f"</div>"
-    )
-
-
-def _timeline_strip_html(timeline: Tuple[RouteStepCue, ...], palette: Dict[str, Any]) -> str:
-    if not timeline:
-        return ""
-    total_d = max(1, sum(c.distance_m for c in timeline))
-    color_map = {
-        "calmo": palette["good"],
-        "moderado": palette["accent"],
-        "atencao": palette["warn"],
-    }
-    bars = []
-    for cue in timeline:
-        flex = max(8, int(round((cue.distance_m / total_d) * 100)))
-        title = html.escape(f"{cue.street_name} ({cue.distance_m} m) — {cue.level_label}")
-        bars.append(
-            f'<div title="{title}" style="flex:{flex}; height:10px; background:{color_map[cue.level]}; border-radius:999px;"></div>'
-        )
-    return (
-        '<div class="qr-timeline-box">'
-        f'<div class="qr-timeline-head"><span><strong>Ritmo de calma no trajeto (A → B)</strong></span>'
-        f'<span style="color:{palette["muted"]}; font-size:0.82rem;">Verde = mais calmo • Laranja = mais movimento</span></div>'
-        '<div style="display:flex; gap:6px; align-items:center;">'
-        f'<span class="qr-pin-mini" style="background:{palette["accent"]};">A</span>'
-        f"{''.join(bars)}"
-        '<span class="qr-pin-mini" style="background:#1E293B;">B</span>'
-        "</div></div>"
-    )
-
-
-def _floating_cloud_mascot_html(
-    cloud: CloudMascotState,
-    calm_still: bool,
-    walking_mode: bool = False,
-) -> str:
-    """Mascote flutuante Nuvem Viva (Nino) em formato compacto horizontal (Apoio / Pausa)."""
-    anim_style = (
-        "animation: none;"
-        if calm_still
-        else f"animation: ninoFloat {cloud.breathing_seconds:.1f}s ease-in-out infinite;"
-    )
-    svg_markup = render_cloud_mascot_svg(cloud, size=48)
-    pill_title = "Nino • Pausa" if walking_mode else "Nino • Apoio"
-    pill_sub = "Precisa de pausa?"
-    return f"""
-    <div class="nino-dock" aria-label="Assistente visual Nuvem Nino">
-      <details class="nino-details">
-        <summary class="nino-trigger" style="{anim_style}" title="Toque para abrir ou fechar o apoio do Nino">
-          <div class="nino-trigger-icon">{svg_markup}</div>
-          <div class="nino-trigger-copy">
-            <span class="nino-pill-tag">{html.escape(pill_title)}</span>
-            <span class="nino-pill-sub">{html.escape(pill_sub)}</span>
-          </div>
-        </summary>
-        <div class="nino-bubble" style="border-color:{cloud.stroke};">
-          <div class="nino-bubble-title" style="color:{cloud.stroke};">☁️ {html.escape(cloud.mood_label)}</div>
-          <div class="nino-bubble-text">{html.escape(cloud.message)}</div>
-          <div class="nino-bubble-hint">A cor e o formato da nuvem acompanham você, o clima e a estação. Toque para recolher.</div>
-        </div>
-      </details>
-    </div>
-    """
-
-
-def render_leaflet_map(
-    origin: Tuple[float, float],
-    destination: Tuple[float, float],
-    osrm_routes: List[Dict[str, Any]],
-    selected_idx: int,
-    refuges: List[Dict[str, Any]],
-    hotspots: List[Dict[str, Any]],
-    palette: Dict[str, Any],
-    show_hotspots: bool,
-    is_gps_origin: bool = False,
-    walking_mode: bool = False,
-    walk_progress_ratio: float = 0.0,
-) -> str:
-    routes_js = []
-    for i, r in enumerate(osrm_routes):
-        coords_latlon = [[lat, lon] for lon, lat in r["geometry"]["coordinates"]]
-        dist_m = float(r.get("distance", 1000.0))
-        dist_km_txt = format_km_pt(dist_m / 1000.0)
-        walk_min = max(1, int(round(dist_m / 75.0)))
-        routes_js.append(
-            {
-                "coords": coords_latlon,
-                "selected": i == selected_idx,
-                "label": f"Caminho {i + 1} • {dist_km_txt} ({format_duration_pt(walk_min)})",
-            }
-        )
-
-    center_lat = (origin[0] + destination[0]) / 2.0
-    center_lon = (origin[1] + destination[1]) / 2.0
-    hotspots_to_draw = hotspots if show_hotspots else []
-
-    walk_pos_js = "null"
-    if walking_mode and routes_js:
-        sel_coords = routes_js[min(selected_idx, len(routes_js) - 1)]["coords"]
-        if sel_coords:
-            idx_pt = int(round(max(0.0, min(1.0, walk_progress_ratio)) * (len(sel_coords) - 1)))
-            walk_pos_js = json.dumps(sel_coords[idx_pt])
-
-    return f"""
-    <!DOCTYPE html>
-    <html lang="pt-BR">
-    <head>
-      <meta charset="utf-8" />
-      <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-      <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-      <style>
-        html, body, #map {{
-          height: 100%;
-          width: 100%;
-          margin: 0;
-          padding: 0;
-          border-radius: 22px;
-          background: {palette["surface_soft"]};
-          font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        }}
-        .leaflet-tile-pane {{
-          filter: {palette.get("map_filter", "none")};
-        }}
-        .qr-pin {{
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          width: 32px;
-          height: 32px;
-          border-radius: 50%;
-          font-weight: 800;
-          font-size: 13px;
-          color: #FFFFFF;
-          border: 2.5px solid #FFFFFF;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.22);
-        }}
-        .qr-walk-dot {{
-          width: 18px;
-          height: 18px;
-          border-radius: 50%;
-          background: {palette["route_main"]};
-          border: 3px solid #FFFFFF;
-          box-shadow: 0 0 0 8px rgba(26, 94, 78, 0.22), 0 4px 12px rgba(0,0,0,0.22);
-        }}
-      </style>
-    </head>
-    <body>
-      <div id="map"></div>
-      <script>
-        const map = L.map('map', {{ zoomControl: true }}).setView([{center_lat}, {center_lon}], 14);
-        L.tileLayer('{palette["map_tiles"]}', {{
-          attribution: '&copy; OpenStreetMap',
-          maxZoom: 19
-        }}).addTo(map);
-
-        const routes = {json.dumps(routes_js)};
-        const bounds = [];
-
-        routes.forEach((r) => {{
-          if (!r.selected && !{str(walking_mode).lower()}) {{
-            const poly = L.polyline(r.coords, {{
-              color: '{palette["route_alt"]}',
-              weight: 4,
-              opacity: 0.65,
-              dashArray: '8, 8'
-            }}).addTo(map);
-            poly.bindPopup('<strong>' + r.label + '</strong><br>Alternativa mais movimentada');
-          }}
-          r.coords.forEach(c => bounds.push(c));
-        }});
-
-        routes.forEach((r) => {{
-          if (r.selected) {{
-            L.polyline(r.coords, {{
-              color: '{palette["route_main"]}',
-              weight: 14,
-              opacity: 0.16
-            }}).addTo(map);
-            const poly = L.polyline(r.coords, {{
-              color: '{palette["route_main"]}',
-              weight: 6.5,
-              opacity: 0.96
-            }}).addTo(map);
-            poly.bindPopup('<strong>' + r.label + '</strong><br>Caminho exibido agora');
-          }}
-        }});
-
-        const pinA = L.divIcon({{
-          className: '',
-          html: '<div class="qr-pin" style="background:{palette["route_main"]};">A</div>',
-          iconSize: [32, 32],
-          iconAnchor: [16, 16]
-        }});
-        const pinB = L.divIcon({{
-          className: '',
-          html: '<div class="qr-pin" style="background:#1E2B25;">B</div>',
-          iconSize: [32, 32],
-          iconAnchor: [16, 16]
-        }});
-        if ({str(is_gps_origin).lower()}) {{
-          L.circleMarker([{origin[0]}, {origin[1]}], {{
-            radius: 18,
-            color: '{palette["route_main"]}',
-            weight: 1.5,
-            fillColor: '{palette["route_main"]}',
-            fillOpacity: 0.18
-          }}).addTo(map);
-        }}
-        L.marker([{origin[0]}, {origin[1]}], {{ icon: pinA }}).addTo(map).bindPopup('<strong>{"Você está aqui (GPS)" if is_gps_origin else "Ponto de partida"}</strong>');
-        L.marker([{destination[0]}, {destination[1]}], {{ icon: pinB }}).addTo(map).bindPopup('<strong>Destino</strong>');
-
-        const refuges = {json.dumps(refuges)};
-        refuges.forEach((rf) => {{
-          L.circleMarker([rf.lat, rf.lon], {{
-            radius: 6.5,
-            color: '#14532D',
-            weight: 1.5,
-            fillColor: '#22C55E',
-            fillOpacity: 0.9
-          }}).addTo(map).bindPopup('<strong>' + rf.name + '</strong><br>' + rf.kind + ' (ponto de pausa)');
-        }});
-
-        const hotspots = {json.dumps(hotspots_to_draw)};
-        hotspots.forEach((hp) => {{
-          L.circleMarker([hp.lat, hp.lon], {{
-            radius: 4.5,
-            color: '#9A3412',
-            weight: 1,
-            fillColor: '#F59E0B',
-            fillOpacity: 0.72
-          }}).addTo(map).bindPopup('<strong>' + hp.name + '</strong><br>' + hp.kind);
-        }});
-
-        const walkPos = {walk_pos_js};
-        if (walkPos) {{
-          const walkIcon = L.divIcon({{
-            className: '',
-            html: '<div class="qr-walk-dot"></div>',
-            iconSize: [24, 24],
-            iconAnchor: [12, 12]
-          }});
-          L.marker(walkPos, {{ icon: walkIcon }}).addTo(map).bindPopup('<strong>Você está neste trecho</strong>');
-          map.setView(walkPos, 16);
-        }} else if (bounds.length > 0) {{
-          map.fitBounds(bounds, {{ padding: [40, 40] }});
-        }}
-      </script>
-    </body>
-    </html>
-    """
-
-
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _FAVICON_PNG = os.path.join(_BASE_DIR, "assets", "favicon.png")
 _FAVICON_SVG = os.path.join(_BASE_DIR, "assets", "qrota_logo.svg")
@@ -858,7 +387,7 @@ st.session_state.setdefault("active_view", "planejar")
 st.session_state.setdefault("walking_mode", False)
 st.session_state.setdefault("walk_step_idx", 0)
 st.session_state.setdefault("walk_paused", False)
-st.session_state.setdefault("pause_screen", False)
+st.session_state.setdefault("return_to_walking", False)
 st.session_state.setdefault("walks_logged", 0)
 st.session_state.setdefault("pauses_logged", 0)
 st.session_state.setdefault("routes_compared", False)
@@ -881,6 +410,71 @@ if "pending_profile_name" in st.session_state:
 if "pending_emotion_key" in st.session_state:
     st.session_state["emotion_key"] = st.session_state.pop("pending_emotion_key")
 st.session_state.setdefault("last_preset", "Recife: Marco Zero → Parque da Jaqueira")
+
+st.session_state.setdefault("map_expanded", False)
+st.session_state.setdefault("sky_slug", "")
+st.session_state.setdefault("sky_bonus_drops", 0)
+st.session_state.setdefault("calm_note", "")
+st.session_state.setdefault("sky_loaded_once", False)
+
+
+def _apply_sky_data(data: Dict[str, Any], slug: str) -> None:
+    st.session_state["sky_slug"] = slug
+    st.session_state["walks_logged"] = int(data.get("walks_logged", 0))
+    st.session_state["pauses_logged"] = int(data.get("pauses_logged", 0))
+    st.session_state["sky_bonus_drops"] = int(data.get("sky_bonus_drops", 0))
+    st.session_state["routes_compared"] = bool(data.get("routes_compared", False))
+    st.session_state["calm_note"] = str(data.get("calm_note", ""))
+    if data.get("emotion_key") in EMOTIONAL_STATES:
+        st.session_state["emotion_key"] = data["emotion_key"]
+    if data.get("profile_name") in SENSORY_PROFILES:
+        st.session_state["profile_name"] = data["profile_name"]
+    for ck, cv in (data.get("checklist") or {}).items():
+        if isinstance(ck, str) and ck.startswith("chk_"):
+            st.session_state[ck] = bool(cv)
+
+
+def _persist_active_sky() -> None:
+    slug = sanitize_sky_slug(st.session_state.get("sky_slug", ""))
+    if not slug:
+        return
+    chk_dict = {k: bool(v) for k, v in st.session_state.items() if isinstance(k, str) and k.startswith("chk_")}
+    save_sky(
+        slug,
+        {
+            "walks_logged": int(st.session_state.get("walks_logged", 0)),
+            "pauses_logged": int(st.session_state.get("pauses_logged", 0)),
+            "sky_bonus_drops": int(st.session_state.get("sky_bonus_drops", 0)),
+            "routes_compared": bool(st.session_state.get("routes_compared", False)),
+            "emotion_key": st.session_state.get("emotion_key", "calmo"),
+            "profile_name": st.session_state.get("profile_name", "Equilibrado"),
+            "calm_note": st.session_state.get("calm_note", ""),
+            "checklist": chk_dict,
+        },
+    )
+
+
+# Ações rápidas vindas do Nino flutuante (?acao=pausa|ritmo|locais) e Céu estilo Dontpad (?ceu=nome)
+_qp_init = st.query_params
+if "ceu" in _qp_init and not st.session_state.get("sky_loaded_once"):
+    _url_slug = sanitize_sky_slug(str(_qp_init["ceu"]))
+    if _url_slug:
+        st.session_state["sky_loaded_once"] = True
+        _loaded = load_sky(_url_slug)
+        if _loaded:
+            _apply_sky_data(_loaded, _url_slug)
+        else:
+            st.session_state["sky_slug"] = _url_slug
+
+if "acao" in _qp_init:
+    _act = str(_qp_init["acao"]).strip().lower()
+    if _act in ("pausa", "ritmo", "locais", "planejar", "como"):
+        st.session_state["active_view"] = _act
+        st.session_state["walking_mode"] = False
+    try:
+        del st.query_params["acao"]
+    except Exception:
+        pass
 
 # Recebe localização real do navegador quando o usuário toca em "Usar minha localização atual"
 _qp = st.query_params
@@ -971,7 +565,8 @@ large_font = bool(st.session_state.get("large_font", False))
 focus_mode = bool(st.session_state.get("focus_mode", False))
 season_info, festival_info = resolve_atmosphere(season_override, festival_override)
 palette = THEMES[theme_name]
-font_px = "17.2px" if large_font else "15px"
+font_px = "18.5px" if large_font else "15px"
+root_html_px = "19px" if large_font else "16px"
 
 use_seasonal_tint = (not focus_mode) and (theme_name != "Alto Contraste")
 seasonal_badge_bg = (
@@ -982,753 +577,15 @@ seasonal_badge_bg = (
 breath_anim = "none" if focus_mode else "breathCircle 12s ease-in-out infinite"
 
 # Design System Web & PWA Mobile em CSS (Lexend + Paleta WCAG QRota)
-_render_html(
-    f"""
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap');
-
-      #MainMenu, footer, [data-testid="stToolbar"] {{ visibility: hidden; }}
-      header[data-testid="stHeader"] {{ background: transparent; }}
-
-      .stApp {{
-        background-color: {palette["bg"]};
-        background-image: {palette["bg_grad"]};
-        color: {palette["text"]};
-        font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        font-size: {font_px};
-      }}
-      h1, h2, h3, h4, .qr-brand-title, .qr-hero-time, .qr-side-title, .qr-topnav-title {{
-        font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      }}
-
-      section[data-testid="stSidebar"] {{
-        background-color: {palette["sidebar_bg"]};
-        border-right: 1px solid {palette["border"]};
-      }}
-      section[data-testid="stSidebar"] > div {{
-        padding-top: 1.2rem;
-      }}
-      section[data-testid="stSidebar"] * {{
-        color: {palette["text"]};
-      }}
-      .qr-side-brand {{
-        display: flex;
-        align-items: center;
-        gap: 0.65rem;
-        padding: 0.25rem 0.1rem 0.85rem 0.1rem;
-        margin-bottom: 0.55rem;
-        border-bottom: 1px solid {palette["border"]};
-      }}
-      .qr-side-logo {{
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-      }}
-      .qr-side-title {{
-        font-size: 1.35rem;
-        font-weight: 800;
-        color: {palette["text"]};
-        line-height: 1.1;
-      }}
-      .qr-side-sub {{
-        font-size: 0.78rem;
-        color: {palette["muted"]};
-        margin-top: 0.12rem;
-      }}
-      .qr-side-step {{
-        font-size: 0.76rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: {palette["text"]};
-        margin: 1rem 0 0.45rem 0;
-      }}
-
-      /* Top Navigation Bar (estilo Web App / PWA) */
-      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) {{
-        background: {palette["surface"]} !important;
-        border: 1.5px solid {palette["border"]} !important;
-        border-radius: 20px !important;
-        padding: 0.55rem 0.9rem !important;
-        margin-bottom: 0.95rem !important;
-        box-shadow: {palette["shadow_sm"]} !important;
-      }}
-      .qr-topnav-brand {{
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-        padding-top: 0.1rem;
-      }}
-      .qr-topnav-title {{
-        font-size: 1.32rem;
-        font-weight: 800;
-        color: {palette["text"]};
-        line-height: 1.05;
-        letter-spacing: -0.02em;
-      }}
-      .qr-topnav-sub {{
-        font-size: 0.75rem;
-        color: {palette["muted"]};
-        line-height: 1.2;
-      }}
-
-      /* Cartões de planejamento ("Planejar antes de sair") */
-      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) {{
-        background: {palette["surface"]} !important;
-        border: 1.5px solid {palette["border"]} !important;
-        border-radius: 22px !important;
-        padding: 1.05rem 1.15rem 1.1rem 1.15rem !important;
-        margin-bottom: 0.9rem !important;
-        box-shadow: {palette["shadow"]} !important;
-      }}
-      .qr-plan-heading {{
-        font-family: "Lexend", sans-serif;
-        font-size: 1.16rem;
-        font-weight: 800;
-        color: {palette["text"]};
-        margin: 0 0 0.65rem 0;
-        display: flex;
-        align-items: center;
-        gap: 0.45rem;
-      }}
-
-      /* Cartão de Modo Caminhada */
-      .qr-walk-banner {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-left: 6px solid {palette["accent"]};
-        border-radius: 22px;
-        padding: 1rem 1.25rem;
-        margin-bottom: 0.85rem;
-        box-shadow: {palette["shadow"]};
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-      }}
-      .qr-walk-arrow {{
-        width: 48px;
-        height: 48px;
-        border-radius: 14px;
-        background: {palette["accent_soft"]};
-        color: {palette["accent"]};
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.55rem;
-        font-weight: 800;
-        flex-shrink: 0;
-      }}
-      .qr-walk-main {{
-        font-size: 1.22rem;
-        font-weight: 800;
-        color: {palette["text"]};
-        line-height: 1.2;
-      }}
-      .qr-walk-sub {{
-        font-size: 0.9rem;
-        color: {palette["muted"]};
-        margin-top: 0.18rem;
-      }}
-      .qr-walk-footer {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 22px;
-        padding: 1rem 1.2rem;
-        margin-top: 0.75rem;
-        margin-bottom: 0.65rem;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-      .qr-walk-progress-dots {{
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin-top: 0.6rem;
-      }}
-      .qr-walk-seg {{
-        flex: 1;
-        height: 9px;
-        border-radius: 999px;
-      }}
-
-      /* Radio cards da sidebar */
-      div[data-testid="stSidebar"] div[role="radiogroup"] {{
-        gap: 0.35rem;
-      }}
-      div[data-testid="stSidebar"] div[role="radiogroup"] label {{
-        background: {palette["surface"]};
-        border: 1px solid {palette["border"]};
-        border-radius: 14px;
-        padding: 0.45rem 0.7rem;
-        margin-bottom: 0.25rem;
-      }}
-      div[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {{
-        background: {palette["accent_soft"]};
-        border-color: {palette["accent"]};
-        font-weight: 700;
-      }}
-
-      /* Inputs & Selects */
-      .stTextInput > div > div > input,
-      .stSelectbox > div > div {{
-        background-color: {palette["bg"]} !important;
-        color: {palette["text"]} !important;
-        border: 1.5px solid {palette["border"]} !important;
-        border-radius: 14px !important;
-        font-family: "Lexend", sans-serif !important;
-      }}
-      .stTextInput > div > div > input:focus {{
-        border-color: {palette["accent"]} !important;
-        box-shadow: 0 0 0 3px {palette["accent_soft"]} !important;
-      }}
-
-      /* Botões com visual Web / PWA */
-      .stButton > button {{
-        border-radius: 14px !important;
-        font-family: "Lexend", sans-serif !important;
-        font-weight: 600 !important;
-        min-height: 2.55rem;
-        border: 1.5px solid {palette["border"]} !important;
-        background-color: {palette["surface"]} !important;
-        color: {palette["text"]} !important;
-        transition: all 0.16s ease;
-      }}
-      .stButton > button:hover {{
-        border-color: {palette["accent"]} !important;
-        background-color: {palette["accent_soft"]} !important;
-      }}
-      .stButton > button[kind="primary"] {{
-        background: {palette["accent"]} !important;
-        color: #FFFFFF !important;
-        border: none !important;
-        box-shadow: 0 6px 18px rgba(26, 94, 78, 0.22);
-      }}
-      .stButton > button[kind="primary"]:hover {{
-        filter: brightness(1.06);
-      }}
-
-      /* Abas limpas com sublinhado Verde Floresta */
-      .stTabs [data-baseweb="tab-list"] {{
-        gap: 1.2rem;
-        background: transparent;
-        padding: 0 0.15rem;
-        border-radius: 0;
-        border: none;
-        border-bottom: 1.5px solid {palette["border"]};
-      }}
-      .stTabs [data-baseweb="tab"] {{
-        border-radius: 0;
-        padding: 0.55rem 0.25rem;
-        font-family: "Lexend", sans-serif;
-        font-weight: 600;
-        color: {palette["muted"]};
-        background: transparent;
-        border-bottom: 3px solid transparent;
-      }}
-      .stTabs [aria-selected="true"] {{
-        background: transparent !important;
-        color: {palette["accent"]} !important;
-        border-bottom: 3px solid {palette["accent"]} !important;
-        font-weight: 700 !important;
-      }}
-
-      .block-container {{
-        padding-top: 1.1rem;
-        padding-bottom: 5.5rem;
-        max-width: 1380px;
-      }}
-
-      /* Pílulas de contexto ao vivo acima do mapa */
-      .qr-ctx-pill-row {{
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: 0.45rem;
-        margin-bottom: 0.65rem;
-      }}
-      .qr-ctx-pill {{
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        padding: 0.36rem 0.78rem;
-        border-radius: 999px;
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        color: {palette["text"]};
-        font-size: 0.8rem;
-        font-weight: 600;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-      .qr-corr-banner {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-left: 5px solid {palette["accent"]};
-        border-radius: 16px;
-        padding: 0.75rem 1.05rem;
-        margin-bottom: 0.85rem;
-        color: {palette["text"]};
-        font-size: 0.9rem;
-        line-height: 1.48;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-
-      /* Cartão principal de conforto */
-      .qr-hero-card {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 22px;
-        padding: 1.2rem 1.25rem;
-        margin-bottom: 0.7rem;
-        box-shadow: {palette["shadow"]};
-      }}
-      .qr-hero-top {{
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.85rem;
-        margin-bottom: 0.85rem;
-      }}
-      .qr-score-pill {{
-        display: inline-block;
-        background: {palette["good_soft"]};
-        color: {palette["good"]};
-        border-radius: 999px;
-        padding: 0.26rem 0.75rem;
-        font-size: 0.78rem;
-        font-weight: 800;
-        margin-bottom: 0.4rem;
-      }}
-      .qr-hero-time {{
-        font-size: 1.62rem;
-        font-weight: 800;
-        color: {palette["text"]};
-        margin: 0;
-        line-height: 1.15;
-        letter-spacing: -0.025em;
-      }}
-      .qr-hero-dist {{
-        color: {palette["muted"]};
-        font-size: 0.88rem;
-        margin: 0.22rem 0 0 0;
-        font-weight: 600;
-      }}
-      .qr-why-box {{
-        background: {palette["surface_soft"]};
-        border-radius: 15px;
-        padding: 0.82rem 0.95rem;
-        font-size: 0.88rem;
-        line-height: 1.48;
-        color: {palette["text"]};
-        margin-bottom: 0.95rem;
-      }}
-      .qr-meter {{
-        margin-bottom: 0.72rem;
-      }}
-      .qr-meter-head {{
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.84rem;
-        margin-bottom: 0.28rem;
-        color: {palette["text"]};
-      }}
-      .qr-meter-track {{
-        height: 9px;
-        border-radius: 999px;
-        background: {palette["surface_soft"]};
-        overflow: hidden;
-      }}
-      .qr-meter-fill {{
-        height: 100%;
-        border-radius: 999px;
-      }}
-      .qr-pause-note {{
-        margin-top: 0.85rem;
-        padding-top: 0.72rem;
-        border-top: 1px solid {palette["border"]};
-        font-size: 0.83rem;
-        color: {palette["muted"]};
-        line-height: 1.45;
-      }}
-
-      .qr-timeline-box {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 16px;
-        padding: 0.78rem 0.95rem;
-        margin-top: 0.65rem;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-      .qr-timeline-head {{
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 0.35rem;
-        font-size: 0.82rem;
-        margin-bottom: 0.45rem;
-        color: {palette["text"]};
-      }}
-      .qr-pin-mini {{
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 21px;
-        height: 21px;
-        border-radius: 50%;
-        color: #FFFFFF;
-        font-size: 0.7rem;
-        font-weight: 800;
-        flex-shrink: 0;
-      }}
-      .qr-legend {{
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.95rem;
-        background: {palette["surface"]};
-        border: 1px solid {palette["border"]};
-        border-radius: 14px;
-        padding: 0.6rem 0.95rem;
-        margin-top: 0.55rem;
-        font-size: 0.82rem;
-        color: {palette["text"]};
-      }}
-      .qr-dot {{
-        display: inline-block;
-        width: 9px;
-        height: 9px;
-        border-radius: 50%;
-        margin-right: 6px;
-        vertical-align: middle;
-      }}
-
-      .qr-step-card {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-left: 5px solid {palette["accent"]};
-        border-radius: 16px;
-        padding: 0.88rem 1.05rem;
-        margin-bottom: 0.65rem;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-      .qr-option-card {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 18px;
-        padding: 1rem 1.15rem;
-        margin-bottom: 0.55rem;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-      .qr-option-card.best {{
-        border-color: {palette["accent"]};
-        box-shadow: {palette["shadow"]};
-      }}
-      .qr-option-head {{
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.5rem;
-        margin-bottom: 0.4rem;
-      }}
-      .qr-tag {{
-        display: inline-block;
-        padding: 0.24rem 0.72rem;
-        border-radius: 999px;
-        font-size: 0.76rem;
-        font-weight: 800;
-      }}
-      .qr-tag-best {{
-        background: {palette["accent_soft"]};
-        color: {palette["accent"]};
-      }}
-      .qr-tag-alt {{
-        background: {palette["surface_soft"]};
-        color: {palette["muted"]};
-      }}
-      .qr-meta-row {{
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.9rem;
-        font-size: 0.86rem;
-        color: {palette["muted"]};
-        margin-top: 0.5rem;
-      }}
-      .qr-refuge-grid {{
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
-        gap: 0.8rem;
-      }}
-      .qr-refuge-card {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 16px;
-        padding: 0.95rem 1.08rem;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-      .qr-breath-card {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 20px;
-        padding: 1.1rem 1.2rem;
-        margin-bottom: 0.8rem;
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-      @keyframes breathCircle {{
-        0%, 100% {{ transform: scale(0.86); opacity: 0.72; }}
-        33% {{ transform: scale(1.1); opacity: 1; }}
-        66% {{ transform: scale(1.1); opacity: 0.95; }}
-      }}
-      .qr-breath-orb {{
-        width: 54px;
-        height: 54px;
-        flex-shrink: 0;
-        border-radius: 50%;
-        background: radial-gradient(circle, {palette["accent_soft"]} 0%, {palette["accent"]} 100%);
-        animation: {breath_anim};
-      }}
-      .qr-caa-card {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["accent"]};
-        border-radius: 18px;
-        padding: 0.95rem 1.1rem;
-        margin-bottom: 0.5rem;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-      .qr-caa-spotlight {{
-        background: {palette["accent_soft"]};
-        border: 2.5px solid {palette["accent"]};
-        border-radius: 22px;
-        padding: 1.35rem 1.45rem;
-        margin-bottom: 1rem;
-        text-align: center;
-      }}
-      .qr-journey-hero {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 22px;
-        padding: 1.25rem 1.4rem;
-        margin-bottom: 1rem;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-      .qr-ctx-kicker {{
-        font-size: 0.74rem;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: {palette["muted"]};
-        font-weight: 800;
-        margin-bottom: 0.2rem;
-      }}
-      .qr-live-pill {{
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        padding: 0.4rem 0.85rem;
-        border-radius: 999px;
-        background: {palette["accent_soft"]};
-        color: {palette["accent"]};
-        font-size: 0.82rem;
-        font-weight: 800;
-      }}
-      .qr-badge-grid {{
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
-        gap: 0.8rem;
-        margin-top: 0.7rem;
-      }}
-      .qr-badge-card {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 18px;
-        padding: 0.95rem 1.08rem;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-      .qr-badge-card.unlocked {{
-        border-color: {palette["accent"]};
-        background: {palette["accent_soft"]};
-      }}
-      .qr-badge-card.locked {{
-        opacity: 0.66;
-      }}
-      .qr-how-grid {{
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.9rem;
-        margin-top: 0.6rem;
-      }}
-      @media (max-width: 820px) {{
-        .qr-how-grid {{ grid-template-columns: 1fr; }}
-        .qr-ctx-pill-row {{ justify-content: flex-start; }}
-      }}
-      .qr-how-card {{
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 18px;
-        padding: 1.1rem 1.2rem;
-        box-shadow: {palette["shadow_sm"]};
-      }}
-
-      /* Mascote flutuante Nino (cartão horizontal Apoio / Pausa) */
-      @keyframes ninoFloat {{
-        0%, 100% {{ transform: translateY(0px); }}
-        50% {{ transform: translateY(-4px); }}
-      }}
-      .nino-dock {{
-        position: fixed;
-        right: 16px;
-        bottom: 72px;
-        z-index: 9999;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-      }}
-      .nino-details {{
-        display: flex;
-        flex-direction: column-reverse;
-        align-items: flex-end;
-      }}
-      .nino-trigger {{
-        list-style: none;
-        cursor: pointer;
-        display: inline-flex;
-        flex-direction: row;
-        align-items: center;
-        gap: 10px;
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 18px;
-        padding: 7px 14px 7px 10px;
-        box-shadow: 0 10px 26px rgba(30, 43, 37, 0.13);
-        user-select: none;
-      }}
-      .nino-trigger::-webkit-details-marker {{ display: none; }}
-      .nino-trigger-icon {{
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-      }}
-      .nino-trigger-copy {{
-        display: flex;
-        flex-direction: column;
-        line-height: 1.2;
-      }}
-      @media (prefers-reduced-motion: reduce) {{
-        .nino-trigger, .qr-breath-orb {{ animation: none !important; }}
-      }}
-      .nino-pill-tag {{
-        font-family: "Lexend", sans-serif;
-        font-weight: 700;
-        font-size: 0.84rem;
-        color: {palette["text"]};
-      }}
-      .nino-pill-sub {{
-        font-family: "Lexend", sans-serif;
-        font-weight: 500;
-        font-size: 0.74rem;
-        color: {palette["muted"]};
-      }}
-      .nino-bubble {{
-        max-width: min(320px, calc(100vw - 36px));
-        background: {palette["surface"]};
-        color: {palette["text"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 20px 20px 6px 20px;
-        padding: 0.95rem 1.05rem;
-        margin-bottom: 10px;
-        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
-      }}
-      .nino-bubble-title {{
-        font-family: "Lexend", sans-serif;
-        font-weight: 800;
-        font-size: 0.84rem;
-        margin-bottom: 0.32rem;
-      }}
-      .nino-bubble-text {{
-        font-size: 0.88rem;
-        line-height: 1.5;
-        color: {palette["text"]};
-      }}
-      /* Cartões de seleção de rota (Verde Floresta ativo + Névoa Sálvia alternativa) */
-      .qr-route-card-active {{
-        background: {palette["accent"]};
-        color: #FFFFFF;
-        border: 2px solid {palette["accent"]};
-        border-radius: 18px;
-        padding: 0.95rem 1.05rem;
-        margin-bottom: 0.55rem;
-        box-shadow: 0 8px 22px rgba(26, 94, 78, 0.22);
-      }}
-      .qr-route-card-alt {{
-        background: {palette["surface_soft"]};
-        color: {palette["text"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 18px;
-        padding: 0.9rem 1.05rem;
-        margin-bottom: 0.45rem;
-      }}
-      /* Cartão de alerta suave na Previsão Sensorial (Âmbar Caloroso) */
-      .qr-step-alert {{
-        background: {palette["warn_soft"]};
-        border: 1.5px solid {palette["warn"]};
-        border-left: 5px solid {palette["warn"]};
-        border-radius: 16px;
-        padding: 0.9rem 1.05rem;
-        margin-bottom: 0.65rem;
-      }}
-      /* Tela dedicada Modo Pausa — Respire com o Nino (Screen 3) */
-      .qr-pause-stage {{
-        max-width: 560px;
-        margin: 1rem auto 1.2rem auto;
-        background: {palette["surface"]};
-        border: 1.5px solid {palette["border"]};
-        border-radius: 28px;
-        padding: 2rem 1.6rem 1.8rem 1.6rem;
-        text-align: center;
-        box-shadow: {palette["shadow"]};
-      }}
-      .qr-pause-ring {{
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 176px;
-        height: 176px;
-        border-radius: 50%;
-        background: radial-gradient(circle, {palette["accent_soft"]} 0%, transparent 72%);
-        animation: {breath_anim};
-        margin: 0.6rem auto 1rem auto;
-      }}
-      .qr-pause-bar-track {{
-        height: 10px;
-        border-radius: 999px;
-        background: {palette["surface_soft"]};
-        overflow: hidden;
-        max-width: 340px;
-        margin: 0.85rem auto 1.25rem auto;
-      }}
-      .qr-pause-bar-fill {{
-        width: 58%;
-        height: 100%;
-        border-radius: 999px;
-        background: linear-gradient(90deg, {palette["accent"]} 0%, {palette.get("eucalyptus", palette["accent_2"])} 100%);
-      }}
-      .nino-bubble-hint {{
-        margin-top: 0.45rem;
-        font-size: 0.73rem;
-        color: {palette["muted"]};
-      }}
-    </style>
-    """
-)
+_render_html(build_app_css(palette, font_px, root_html_px, focus_mode, breath_anim))
 
 # ---------------------------------------------------------------------------
-# Barra superior fixa de navegação (estilo Web App / PWA)
+# Barra superior fixa de navegação (estilo Web App / PWA — 100% unificada)
 # ---------------------------------------------------------------------------
 with st.container(border=True):
     st.markdown('<span class="qr-topnav-anchor"></span>', unsafe_allow_html=True)
-    nav_brand, nav_1, nav_2, nav_3, nav_4, nav_foco, nav_txt = st.columns(
-        [1.75, 0.95, 0.95, 0.85, 1.0, 0.8, 0.78], gap="small"
+    nav_brand, nav_1, nav_2, nav_pausa, nav_3, nav_4, nav_foco, nav_txt = st.columns(
+        [1.85, 0.95, 0.95, 0.78, 0.85, 0.98, 0.75, 0.72], gap="small"
     )
     with nav_brand:
         _render_html(
@@ -1751,6 +608,8 @@ with st.container(border=True):
             key="nav_planejar",
         ):
             st.session_state["active_view"] = "planejar"
+            st.session_state["walking_mode"] = False
+            st.session_state["return_to_walking"] = False
             st.rerun()
     with nav_2:
         if st.button(
@@ -1761,16 +620,28 @@ with st.container(border=True):
         ):
             st.session_state["active_view"] = "locais"
             st.session_state["walking_mode"] = False
+            st.session_state["return_to_walking"] = False
+            st.rerun()
+    with nav_pausa:
+        if st.button(
+            "🫁 Pausa",
+            type="primary" if _cur_view == "pausa" else "secondary",
+            use_container_width=True,
+            key="nav_pausa",
+        ):
+            st.session_state["return_to_walking"] = bool(st.session_state.get("walking_mode", False))
+            st.session_state["active_view"] = "pausa"
             st.rerun()
     with nav_3:
         if st.button(
-            "Meu ritmo",
+            "☁️ Meu Céu",
             type="primary" if _cur_view == "ritmo" else "secondary",
             use_container_width=True,
             key="nav_ritmo",
         ):
             st.session_state["active_view"] = "ritmo"
             st.session_state["walking_mode"] = False
+            st.session_state["return_to_walking"] = False
             st.rerun()
     with nav_4:
         if st.button(
@@ -1781,25 +652,35 @@ with st.container(border=True):
         ):
             st.session_state["active_view"] = "como"
             st.session_state["walking_mode"] = False
+            st.session_state["return_to_walking"] = False
             st.rerun()
     with nav_foco:
         if st.button(
             "🧘 Foco ✓" if focus_mode else "🧘 Foco",
+            type="primary" if focus_mode else "secondary",
             use_container_width=True,
             key="top_toggle_foco",
         ):
             st.session_state["focus_mode"] = not focus_mode
+            st.toast("Modo Foco ativado — menos estímulos visuais 🧘" if not focus_mode else "Modo Foco desativado")
             st.rerun()
     with nav_txt:
         if st.button(
             "A+ ✓" if large_font else "A+ Texto",
+            type="primary" if large_font else "secondary",
             use_container_width=True,
             key="top_toggle_txt",
         ):
             st.session_state["large_font"] = not large_font
+            st.toast("Texto ampliado ativado (A+) 🔎" if not large_font else "Tamanho de texto padrão restaurado")
             st.rerun()
 
 # ---------------------------------------------------------------------------
+if focus_mode:
+    _render_html(
+        f'<div class="qr-corr-banner" style="margin-bottom:0.75rem;">🧘 <strong>Modo Foco ativo</strong> — animações, sombras e elementos extras foram recolhidos para manter a tela limpa e calma.</div>'
+    )
+
 # Cálculo silencioso do trajeto e dados ao vivo
 # ---------------------------------------------------------------------------
 origin_text = st.session_state["custom_orig"]
@@ -1934,13 +815,24 @@ if st.session_state.get("qrota_key") != current_query_key:
 state = st.session_state.get("qrota_state")
 checklist_items = build_pre_walk_checklist(state["weather"]) if state else ()
 checklist_done = sum(1 for k, _ in checklist_items if st.session_state.get(k, False))
-journey = compute_calm_journey(
+_base_journey = compute_calm_journey(
     walks_logged=int(st.session_state.get("walks_logged", 0)),
     pauses_logged=int(st.session_state.get("pauses_logged", 0)),
     checklist_done=checklist_done,
     checklist_total=len(checklist_items),
     emotion_checked=(emotion_key != "calmo"),
     routes_compared=bool(st.session_state.get("routes_compared", False)),
+)
+_bonus_drops = int(st.session_state.get("sky_bonus_drops", 0))
+_total_drops = _base_journey.drops + _bonus_drops
+journey = _sa.CalmJourneySummary(
+    drops=_total_drops,
+    level_name="Sintonia Plena" if _total_drops >= 240 else ("Guardião do Silêncio" if _total_drops >= 160 else ("Céu de Calma" if _total_drops >= 95 else ("Nuvem Serena" if _total_drops >= 45 else "Brisa Leve"))),
+    next_level_name=_base_journey.next_level_name,
+    progress_pct=min(100, int(round((_total_drops / 240.0) * 100))) if _total_drops >= 160 else _base_journey.progress_pct,
+    badges=_base_journey.badges,
+    unlocked_count=_base_journey.unlocked_count,
+    gentle_note=_base_journey.gentle_note,
 )
 
 if state:
@@ -1965,9 +857,9 @@ if state:
     )
 
     # =======================================================================
-    # VISÃO DEDICADA: MODO PAUSA — RESPIRE COM O NINO
+    # VISÃO UNIFICADA DE PAUSA: RESPIRE COM O NINO (interativa + apoio lateral)
     # =======================================================================
-    if st.session_state.get("pause_screen"):
+    if st.session_state["active_view"] == "pausa":
         _pause_cloud = build_cloud_mascot_state(
             profile_name=profile_name,
             emotion_key="sobrecarga",
@@ -1978,33 +870,59 @@ if state:
             festival=festival_info,
             refuges_count=len(state["refuges"]),
         )
-        _nino_big_svg = render_cloud_mascot_svg(_pause_cloud, size=128, show_aura=True)
-        _nearest_refuge = state["refuges"][0]["name"] if state["refuges"] else "praça calma próxima"
-        _render_html(
-            f"""
-            <div class="qr-pause-stage">
-              <div style="font-size:0.9rem; font-weight:700; color:{palette['accent']};">Modo Pausa</div>
-              <div style="font-size:0.84rem; color:{palette['muted']}; margin-top:0.15rem;">Ativado • Seu tempo, seu ritmo</div>
-              <div class="qr-pause-ring">{_nino_big_svg}</div>
-              <div style="font-size:1.55rem; font-weight:800; color:{palette['text']};">Respire com o Nino</div>
-              <div style="font-size:0.98rem; color:{palette['muted']}; margin-top:0.25rem;">Inspire devagar • 4s • Segure • 4s • Solte • 4s</div>
-              <div class="qr-pause-bar-track"><div class="qr-pause-bar-fill"></div></div>
-              <div style="font-size:0.85rem; color:{palette['muted']};">Tudo bem desacelerar. Você pode retomar quando se sentir confortável.</div>
-            </div>
-            """
-        )
-        pc1, pc2, pc3 = st.columns([1.0, 1.3, 1.0], gap="small")
-        with pc2:
-            if st.button(f"🌿 Ver refúgios ({_nearest_refuge})", type="primary", use_container_width=True, key="pause_go_refuge"):
+        _nearest_refuge = state["refuges"][0]["name"] if state["refuges"] else "praças e áreas calmas do trajeto"
+
+        p_left, p_right = st.columns([1.35, 1.0], gap="large")
+        with p_left:
+            components.html(
+                _interactive_pause_studio_html(_pause_cloud, palette, calm_still=focus_mode),
+                height=515,
+            )
+
+        with p_right:
+            _render_html(
+                f"""
+                <div class="qr-hero-card">
+                  <div class="qr-ctx-kicker">Apoio imediato</div>
+                  <div style="font-size:1.15rem; font-weight:800; color:{palette['text']}; margin-bottom:0.35rem;">🌿 Refúgio próximo no caminho</div>
+                  <div style="font-size:0.9rem; color:{palette['muted']}; line-height:1.48;">
+                    <strong>{html.escape(_nearest_refuge)}</strong> • Se quiser sentar um pouco ou reduzir o barulho ao redor, veja os locais calmos no mapa.
+                  </div>
+                </div>
+                """
+            )
+            if st.button("💧 Registrar pausa calma (+15 gotinhas)", type="primary", use_container_width=True, key="pause_log_btn"):
                 st.session_state["pauses_logged"] += 1
-                st.session_state["pause_screen"] = False
-                st.session_state["active_view"] = "locais"
-                st.toast("Pausa calma registrada! +15 Gotinhas de Calma 🌿")
+                _persist_active_sky()
+                st.toast("Pausa calma registrada com o Nino! +15 Gotinhas de Calma 🌿")
                 st.rerun()
-            if st.button("↩ Voltar ao trajeto", use_container_width=True, key="pause_back_route"):
-                st.session_state["pauses_logged"] += 1
-                st.session_state["pause_screen"] = False
-                st.toast("Respiração concluída com o Nino (+15 gotinhas) ☁️")
+
+            if st.button("🌿 Abrir mapa de locais calmos", use_container_width=True, key="pause_go_refuge"):
+                st.session_state["active_view"] = "locais"
+                st.session_state["walking_mode"] = False
+                st.session_state["return_to_walking"] = False
+                st.rerun()
+
+            back_lbl = "↩ Voltar para a caminhada" if st.session_state.get("return_to_walking") else "↩ Voltar ao trajeto"
+            if st.button(back_lbl, use_container_width=True, key="pause_back_route"):
+                st.session_state["active_view"] = "planejar"
+                st.session_state["walking_mode"] = bool(st.session_state.get("return_to_walking", False))
+                st.session_state["return_to_walking"] = False
+                st.rerun()
+
+            _render_html(
+                f"""
+                <div class="qr-caa-card" style="margin-top:0.8rem;">
+                  <div class="qr-ctx-kicker">Cartão rápido sem precisar falar</div>
+                  <div style="font-weight:700; font-size:0.98rem; color:{palette['text']};">{html.escape(CAA_QUICK_CARDS[0][0])}</div>
+                  <div style="font-size:0.86rem; color:{palette['muted']}; margin-top:0.2rem;">{html.escape(CAA_QUICK_CARDS[0][1])}</div>
+                </div>
+                """
+            )
+            if st.button("Ampliar cartão CAA na tela", use_container_width=True, key="pause_open_caa"):
+                st.session_state["active_caa_idx"] = 0
+                st.session_state["active_view"] = "locais"
+                st.session_state["walking_mode"] = False
                 st.rerun()
 
     # =======================================================================
@@ -2089,96 +1007,85 @@ if state:
 
             wc1, wc2, wc3, wc4 = st.columns([0.9, 1.0, 1.15, 1.15], gap="small")
             with wc1:
-                if st.button("← Anterior", disabled=(step_idx == 0), use_container_width=True):
+                if st.button("← Anterior", disabled=(step_idx == 0), use_container_width=True, key="walk_prev"):
                     st.session_state["walk_step_idx"] = max(0, step_idx - 1)
                     st.rerun()
             with wc2:
-                if st.button("Próximo trecho →", disabled=(step_idx >= total_steps - 1), use_container_width=True):
+                if st.button("Próximo trecho →", disabled=(step_idx >= total_steps - 1), use_container_width=True, key="walk_next"):
                     st.session_state["walk_step_idx"] = min(total_steps - 1, step_idx + 1)
                     st.rerun()
             with wc3:
-                pause_lbl = "▶️ Retomar caminhada" if st.session_state["walk_paused"] else "⏸️ Pausar caminhada"
-                if st.button(pause_lbl, use_container_width=True):
-                    st.session_state["walk_paused"] = not st.session_state["walk_paused"]
-                    if st.session_state["walk_paused"]:
-                        st.session_state["pauses_logged"] += 1
-                        st.toast("Pausa calma ativada com o Nino (+15 gotinhas) 🌿")
+                if st.button("🫁 Pausar com o Nino", use_container_width=True, key="walk_open_pause"):
+                    st.session_state["return_to_walking"] = True
+                    st.session_state["active_view"] = "pausa"
                     st.rerun()
             with wc4:
-                if st.button("✓ Concluir caminhada (+25 gotinhas)", type="primary", use_container_width=True):
+                if st.button("✓ Concluir caminhada (+25)", type="primary", use_container_width=True, key="walk_finish"):
                     st.session_state["walks_logged"] += 1
+                    _persist_active_sky()
                     st.session_state["walking_mode"] = False
-                    st.session_state["walk_paused"] = False
                     st.session_state["walk_step_idx"] = 0
                     st.toast("Caminhada concluída no seu ritmo! +25 Gotinhas de Calma ☁️")
                     st.rerun()
 
-            if st.session_state["walk_paused"]:
-                _render_html(
-                    """
-                    <div class="qr-breath-card" style="margin-top:0.85rem;">
-                      <div class="qr-breath-orb" aria-hidden="true"></div>
-                      <div>
-                        <strong style="font-size:1rem;">Nino • Pausa ativa (Respiração 4–4–4)</strong><br/>
-                        <span style="font-size:0.9rem;">Inspire devagar contando até <strong>4</strong> • Segure por <strong>4</strong> • Solte o ar contando até <strong>4</strong>. Sem pressa para retomar.</span>
-                      </div>
-                    </div>
-                    """
-                )
-            if st.button("Voltar para o planejamento da rota", key="exit_walk_mode"):
+            if st.button("← Voltar para o planejamento da rota", key="exit_walk_mode"):
                 st.session_state["walking_mode"] = False
-                st.session_state["walk_paused"] = False
                 st.rerun()
 
         else:
-            # --- TELA PRINCIPAL DESKTOP & PWA MOBILE (MAPA PROTAGONISTA) ---
+            # --- TELA PRINCIPAL: MAPA PROTAGONISTA + BARRA HORIZONTAL + TELA CHEIA ---
             if not focus_mode and festival_info.key != "nenhuma" and festival_info.sensory_tip:
                 _render_html(
                     f'<div class="qr-corr-banner"><strong>{html.escape(festival_info.name)}:</strong> {html.escape(festival_info.sensory_tip)}</div>'
                 )
 
-            col_left, col_right = st.columns([1.02, 1.62], gap="large")
-
-            with col_left:
-                # Cartão 1: "Planejar antes de sair" (origem, destino, GPS, chips rápidos)
-                with st.container(border=True):
-                    st.markdown('<span class="qr-plan-card-anchor"></span>', unsafe_allow_html=True)
-                    _render_html('<div class="qr-plan-heading">🗺️ Planejar antes de sair</div>')
-
+            # Barra horizontal compacta de trajeto (aproveita 100% da largura)
+            with st.container(border=True):
+                st.markdown('<span class="qr-plan-card-anchor"></span>', unsafe_allow_html=True)
+                rb1, rb2, rb3, rb4, rb5 = st.columns([1.85, 1.85, 1.25, 0.55, 1.1], gap="small")
+                with rb1:
                     orig_val = st.text_input(
                         "De onde você sai:",
                         placeholder="Ex.: Minha rua, bairro ou ponto de referência",
                         key="custom_orig",
                     )
+                with rb2:
                     dest_val = st.text_input(
                         "Para onde você vai:",
                         placeholder="Ex.: Parque, trabalho, escola ou endereço",
                         key="custom_dest",
                     )
-
-                    gps_col, swap_col = st.columns([1.45, 0.75], gap="small")
-                    with gps_col:
-                        components.html(_gps_locator_component_html(palette), height=64)
-                    with swap_col:
-                        if st.button("⇄ Trocar", use_container_width=True, key="btn_swap_main"):
-                            st.session_state["pending_orig"] = dest_val
-                            st.session_state["pending_dest"] = orig_val
-                            st.session_state["last_preset"] = "Personalizado"
+                with rb3:
+                    st.markdown('<div style="height:1.62rem;"></div>', unsafe_allow_html=True)
+                    components.html(_gps_locator_component_html(palette), height=46)
+                with rb4:
+                    st.markdown('<div style="height:1.62rem;"></div>', unsafe_allow_html=True)
+                    if st.button("⇄", use_container_width=True, key="btn_swap_main", help="Trocar partida e destino"):
+                        st.session_state["pending_orig"] = dest_val
+                        st.session_state["pending_dest"] = orig_val
+                        st.session_state["last_preset"] = "Personalizado"
+                        st.session_state["gps_origin_coords"] = None
+                        st.rerun()
+                with rb5:
+                    st.markdown('<div style="height:1.62rem;"></div>', unsafe_allow_html=True)
+                    if st.button("🚶 Encontrar", type="primary", use_container_width=True, key="btn_find_route"):
+                        if orig_val != st.session_state.get("gps_origin_label"):
                             st.session_state["gps_origin_coords"] = None
-                            st.rerun()
+                        _compute_and_store_route(orig_val, dest_val)
+                        st.toast("Caminho atualizado no mapa! 🗺️")
+                        st.rerun()
 
-                    # Chips rápidos de conforto sensorial (igual às referências Desktop e Mobile)
+                if not focus_mode:
                     quick_profiles = [
                         ("Mais silêncio", "🔊 Mais silêncio"),
                         ("Menos multidão", "👥 Menos multidão"),
                         ("Mais sombra", "🌳 Mais sombra"),
                         ("Equilibrado", "⚖️ Equilibrado"),
                     ]
-                    qc1, qc2 = st.columns(2, gap="small")
+                    fcols = st.columns([1, 1, 1, 1, 1.55], gap="small")
                     for idx_p, (p_key, p_lbl) in enumerate(quick_profiles):
-                        target_col = qc1 if idx_p % 2 == 0 else qc2
                         is_sel = st.session_state["profile_name"] == p_key
-                        with target_col:
+                        with fcols[idx_p]:
                             if st.button(
                                 f"{p_lbl} ✓" if is_sel else p_lbl,
                                 type="primary" if is_sel else "secondary",
@@ -2186,23 +1093,20 @@ if state:
                                 key=f"chip_prof_{idx_p}",
                             ):
                                 st.session_state["pending_profile_name"] = p_key
+                                _persist_active_sky()
+                                st.toast(f"Filtro '{p_key}' aplicado 🌿")
                                 st.rerun()
-
-                    if st.button("🚶 Encontrar caminho", type="primary", use_container_width=True, key="btn_find_route"):
-                        _compute_and_store_route(orig_val, dest_val)
-                        st.rerun()
-
-                    preset_options = ["Personalizado"] + list(PRESET_TRIPS.keys())
-                    cur_preset = st.session_state.get("last_preset", "Personalizado")
-                    preset_idx = preset_options.index(cur_preset) if cur_preset in preset_options else 0
-                    with st.expander("Trajetos prontos para testar"):
+                    with fcols[4]:
+                        preset_options = ["Trajetos prontos..."] + list(PRESET_TRIPS.keys())
+                        cur_preset = st.session_state.get("last_preset", "Trajetos prontos...")
+                        preset_idx = preset_options.index(cur_preset) if cur_preset in preset_options else 0
                         preset_choice = st.selectbox(
-                            "Escolha um trajeto de exemplo",
+                            "Trajetos prontos",
                             options=preset_options,
                             index=preset_idx,
                             label_visibility="collapsed",
                         )
-                        if preset_choice != "Personalizado" and st.session_state.get("last_preset") != preset_choice:
+                        if preset_choice != "Trajetos prontos..." and st.session_state.get("last_preset") != preset_choice:
                             p_orig, p_dest = PRESET_TRIPS[preset_choice]
                             st.session_state["pending_orig"] = p_orig
                             st.session_state["pending_dest"] = p_dest
@@ -2210,94 +1114,13 @@ if state:
                             st.session_state["gps_origin_coords"] = None
                             st.rerun()
 
-                # Cartão 2: Resumo de Conforto Sensorial + Seleção Rápida + Modo Pausa
-                why_text = explain_recommendation(chosen, evaluations, weather, traffic)
-                noise_ratio = max(0.08, min(1.0, (chosen_seg.noise_db - 42.0) / 44.0))
-                route_badge = (
-                    f"{chosen.comfort_label} • Recomendado"
-                    if active_idx == recommended_idx
-                    else f"{chosen.comfort_label} • Visualizando alternativa"
-                )
+            # Área principal: Mapa em destaque (68% ou 100% em tela cheia)
+            map_expanded = bool(st.session_state.get("map_expanded", False))
+            bar_ctx, bar_fs = st.columns([3.8, 1.0], gap="small")
+            with bar_ctx:
                 _render_html(
                     f"""
-                    <div class="qr-hero-card">
-                      <div class="qr-hero-top">
-                        <div>
-                          <div class="qr-score-pill">{html.escape(route_badge)}</div>
-                          <p class="qr-hero-time">{html.escape(chosen.duration_text)} • {html.escape(chosen.distance_text)}</p>
-                          <p class="qr-hero-dist">{html.escape(chosen.candidate.name)}</p>
-                        </div>
-                        {_comfort_ring_svg(chosen.comfort_score, palette)}
-                      </div>
-                      <div class="qr-why-box">
-                        <strong>Por que este caminho?</strong><br/>
-                        {html.escape(why_text)}
-                      </div>
-                      {_meter_html("Som na rua", chosen.noise_label, noise_ratio, palette)}
-                      {_meter_html("Movimento de pessoas", chosen.traffic_label, chosen_seg.crowd_index, palette)}
-                      {_meter_html("Claridade e sol", chosen.glare_label, chosen_seg.glare_index, palette)}
-                      {_timeline_strip_html(chosen.timeline, palette)}
-                    </div>
-                    """
-                )
-
-                # Cartões rápidos de comparação direta (Mais calma vs Alternativa)
-                if len(evaluations) >= 2:
-                    for _ri, _rev in enumerate(evaluations[:2]):
-                        _is_act = (_ri == active_idx)
-                        _r_title = (
-                            f"Mais calma • {_rev.comfort_score}% conforto"
-                            if _ri == recommended_idx
-                            else f"Alternativa • {_rev.comfort_score}% conforto"
-                        )
-                        if _is_act:
-                            _render_html(
-                                f"""
-                                <div class="qr-route-card-active">
-                                  <div style="display:flex; justify-content:space-between; align-items:center;">
-                                    <strong style="font-size:0.96rem;">{html.escape(_r_title)}</strong>
-                                    <span>◉</span>
-                                  </div>
-                                  <div style="font-size:0.9rem; opacity:0.95; margin-top:0.2rem;">{html.escape(_rev.duration_text)} • {html.escape(_rev.distance_text)}</div>
-                                  <div style="font-size:0.8rem; opacity:0.88; margin-top:0.2rem;">{html.escape(_rev.short_reason)}</div>
-                                </div>
-                                """
-                            )
-                        else:
-                            _render_html(
-                                f"""
-                                <div class="qr-route-card-alt">
-                                  <div style="display:flex; justify-content:space-between; align-items:center;">
-                                    <strong style="font-size:0.94rem;">{html.escape(_r_title)}</strong>
-                                    <span style="color:{palette['muted']};">○</span>
-                                  </div>
-                                  <div style="font-size:0.88rem; color:{palette['muted']}; margin-top:0.18rem;">{html.escape(_rev.duration_text)} • {html.escape(_rev.distance_text)}</div>
-                                </div>
-                                """
-                            )
-                            if st.button(f"Selecionar {_rev.candidate.name}", use_container_width=True, key=f"quick_pick_{_ri}"):
-                                st.session_state["manual_route_idx"] = _ri
-                                st.session_state["routes_compared"] = True
-                                st.rerun()
-
-                cta_walk, cta_pause = st.columns([1.35, 1.0], gap="small")
-                with cta_walk:
-                    if st.button("🧭 Iniciar caminho", type="primary", use_container_width=True, key="btn_start_walk"):
-                        st.session_state["walking_mode"] = True
-                        st.session_state["walk_step_idx"] = 0
-                        st.session_state["walk_paused"] = False
-                        st.session_state["pause_screen"] = False
-                        st.rerun()
-                with cta_pause:
-                    if st.button("🫁 Modo Pausa", use_container_width=True, key="btn_open_pause"):
-                        st.session_state["pause_screen"] = True
-                        st.rerun()
-
-            with col_right:
-                # Pílulas de clima, sol, trânsito e estação flutuando acima do mapa
-                _render_html(
-                    f"""
-                    <div class="qr-ctx-pill-row">
+                    <div class="qr-ctx-pill-row" style="justify-content:flex-start; margin-bottom:0.3rem;">
                       {_weather_pill}
                       {_light_pill}
                       {_traffic_pill}
@@ -2306,7 +1129,13 @@ if state:
                     </div>
                     """
                 )
+            with bar_fs:
+                fs_lbl = "✕ Sair da tela cheia" if map_expanded else "⛶ Mapa em tela cheia"
+                if st.button(fs_lbl, use_container_width=True, key="btn_toggle_map_fs"):
+                    st.session_state["map_expanded"] = not map_expanded
+                    st.rerun()
 
+            if map_expanded:
                 map_html = render_leaflet_map(
                     state["origin"],
                     state["destination"],
@@ -2318,42 +1147,146 @@ if state:
                     show_hotspots=not focus_mode,
                     is_gps_origin=gps_active,
                 )
-                components.html(map_html, height=555)
+                components.html(map_html, height=670)
+                mc1, mc2, mc3 = st.columns([1.4, 1.0, 1.0], gap="small")
+                with mc1:
+                    if st.button("🧭 Iniciar caminho agora", type="primary", use_container_width=True, key="fs_start_walk"):
+                        st.session_state["walking_mode"] = True
+                        st.session_state["walk_step_idx"] = 0
+                        st.session_state["map_expanded"] = False
+                        st.rerun()
+                with mc2:
+                    if st.button("🫁 Modo Pausa", use_container_width=True, key="fs_open_pause"):
+                        st.session_state["active_view"] = "pausa"
+                        st.rerun()
+                with mc3:
+                    if st.button("📋 Mostrar painel lateral", use_container_width=True, key="fs_close_map"):
+                        st.session_state["map_expanded"] = False
+                        st.rerun()
+            else:
+                col_map, col_panel = st.columns([2.1, 1.0], gap="large")
+                with col_map:
+                    map_html = render_leaflet_map(
+                        state["origin"],
+                        state["destination"],
+                        state["osrm_routes"],
+                        map_selected_idx,
+                        state["refuges"],
+                        state["hotspots"],
+                        palette,
+                        show_hotspots=not focus_mode,
+                        is_gps_origin=gps_active,
+                    )
+                    components.html(map_html, height=565)
 
-                hotspot_legend = (
-                    ""
-                    if focus_mode
-                    else '<span><span class="qr-dot" style="background:#F59E0B;"></span>Semáforos e paradas</span>'
-                )
-                _render_html(
-                    f"""
-                    <div class="qr-legend">
-                      <span><span class="qr-dot" style="background:{palette["route_main"]};"></span><strong>Caminho selecionado</strong></span>
-                      <span><span class="qr-dot" style="background:{palette["route_alt"]};"></span>Outra opção</span>
-                      <span><span class="qr-dot" style="background:#22C55E;"></span>Praças, parques e bibliotecas</span>
-                      {hotspot_legend}
-                    </div>
-                    """
-                )
+                    hotspot_legend = (
+                        ""
+                        if focus_mode
+                        else '<span><span class="qr-dot" style="background:#F59E0B;"></span>Semáforos e paradas</span>'
+                    )
+                    _render_html(
+                        f"""
+                        <div class="qr-legend">
+                          <span><span class="qr-dot" style="background:{palette["route_main"]};"></span><strong>Caminho selecionado</strong></span>
+                          <span><span class="qr-dot" style="background:{palette["route_alt"]};"></span>Outra opção</span>
+                          <span><span class="qr-dot" style="background:#22C55E;"></span>Praças, parques e bibliotecas</span>
+                          {hotspot_legend}
+                        </div>
+                        """
+                    )
 
-                # Previsão Sensorial (Passo a passo) e Comparar caminhos logo abaixo do mapa
-                _render_html('<div style="height:0.65rem;"></div>')
-                sub_steps, sub_compare = st.tabs(
-                    ["Previsão Sensorial", f"Comparar caminhos ({len(evaluations)})"]
-                )
-                with sub_steps:
-                    if chosen.timeline:
-                        st.caption("Veja antes de sair como será cada trecho do caminho selecionado.")
-                        border_map = {
-                            "calmo": palette["good"],
-                            "moderado": palette["accent"],
-                            "atencao": palette["warn"],
-                        }
-                        for cue in chosen.timeline:
-                            is_alert = cue.level == "atencao"
-                            step_icon = "⚠️" if is_alert else "✓"
-                            step_cls = "qr-step-alert" if is_alert else "qr-step-card"
-                            extra_style = "" if is_alert else f' style="border-left-color:{border_map[cue.level]};"'
+                with col_panel:
+                    why_text = explain_recommendation(chosen, evaluations, weather, traffic)
+                    noise_ratio = max(0.08, min(1.0, (chosen_seg.noise_db - 42.0) / 44.0))
+                    route_badge = (
+                        f"{chosen.comfort_label} • Recomendado"
+                        if active_idx == recommended_idx
+                        else f"{chosen.comfort_label} • Alternativa"
+                    )
+                    _render_html(
+                        f"""
+                        <div class="qr-hero-card">
+                          <div class="qr-hero-top">
+                            <div>
+                              <div class="qr-score-pill">{html.escape(route_badge)}</div>
+                              <p class="qr-hero-time">{html.escape(chosen.duration_text)} • {html.escape(chosen.distance_text)}</p>
+                              <p class="qr-hero-dist">{html.escape(chosen.candidate.name)}</p>
+                            </div>
+                            {_comfort_ring_svg(chosen.comfort_score, palette)}
+                          </div>
+                          <div class="qr-why-box">
+                            <strong>Por que este caminho?</strong><br/>
+                            {html.escape(why_text)}
+                          </div>
+                          {_meter_html("Som na rua", chosen.noise_label, noise_ratio, palette)}
+                          {_meter_html("Movimento de pessoas", chosen.traffic_label, chosen_seg.crowd_index, palette)}
+                          {_meter_html("Claridade e sol", chosen.glare_label, chosen_seg.glare_index, palette)}
+                          {_timeline_strip_html(chosen.timeline, palette)}
+                        </div>
+                        """
+                    )
+
+                    if len(evaluations) >= 2 and not focus_mode:
+                        for _ri, _rev in enumerate(evaluations):
+                            _is_act = (_ri == active_idx)
+                            _r_title = (
+                                f"Mais calma • {_rev.comfort_score}% conforto"
+                                if _ri == recommended_idx
+                                else f"Alternativa {_ri + 1} • {_rev.comfort_score}% conforto"
+                            )
+                            if _is_act:
+                                _render_html(
+                                    f"""
+                                    <div class="qr-route-card-active">
+                                      <div style="display:flex; justify-content:space-between; align-items:center;">
+                                        <strong style="font-size:0.93rem;">{html.escape(_r_title)}</strong>
+                                        <span>◉</span>
+                                      </div>
+                                      <div style="font-size:0.86rem; opacity:0.94; margin-top:0.15rem;">{html.escape(_rev.duration_text)} • {html.escape(_rev.distance_text)}</div>
+                                    </div>
+                                    """
+                                )
+                            else:
+                                if st.button(
+                                    f"○ {_r_title} ({_rev.duration_text})",
+                                    use_container_width=True,
+                                    key=f"quick_pick_{_ri}",
+                                ):
+                                    st.session_state["manual_route_idx"] = _ri
+                                    st.session_state["routes_compared"] = True
+                                    _persist_active_sky()
+                                    st.rerun()
+
+                    cta_walk, cta_pause = st.columns([1.3, 1.0], gap="small")
+                    with cta_walk:
+                        if st.button("🧭 Iniciar caminho", type="primary", use_container_width=True, key="btn_start_walk"):
+                            st.session_state["walking_mode"] = True
+                            st.session_state["walk_step_idx"] = 0
+                            st.session_state["return_to_walking"] = False
+                            st.rerun()
+                    with cta_pause:
+                        if st.button("🫁 Modo Pausa", use_container_width=True, key="btn_open_pause"):
+                            st.session_state["return_to_walking"] = False
+                            st.session_state["active_view"] = "pausa"
+                            st.rerun()
+
+                # Previsão Sensorial em grade de 2 colunas aproveitando toda a largura
+                if not focus_mode and chosen.timeline:
+                    _render_html('<div style="height:0.85rem;"></div>')
+                    st.markdown("#### Seu trajeto • Previsão Sensorial")
+                    st.caption("Veja antes de sair como será cada trecho do caminho selecionado.")
+                    border_map = {
+                        "calmo": palette["good"],
+                        "moderado": palette["accent"],
+                        "atencao": palette["warn"],
+                    }
+                    sc1, sc2 = st.columns(2, gap="medium")
+                    for s_idx, cue in enumerate(chosen.timeline):
+                        is_alert = cue.level == "atencao"
+                        step_icon = "⚠️" if is_alert else "✓"
+                        step_cls = "qr-step-alert" if is_alert else "qr-step-card"
+                        extra_style = "" if is_alert else f' style="border-left-color:{border_map[cue.level]};"'
+                        with (sc1 if s_idx % 2 == 0 else sc2):
                             _render_html(
                                 f"""
                                 <div class="{step_cls}"{extra_style}>
@@ -2367,53 +1300,9 @@ if state:
                                 </div>
                                 """
                             )
-                    else:
-                        st.info("Os detalhes rua a rua não ficaram disponíveis para este trecho.")
-
-                with sub_compare:
-                    st.caption("Toque em qualquer opção para visualizar e comparar direto no mapa.")
-                    for i, ev in enumerate(evaluations):
-                        is_rec = i == recommended_idx
-                        is_showing = i == active_idx
-                        card_cls = "qr-option-card best" if is_showing else "qr-option-card"
-                        tag_html = (
-                            '<span class="qr-tag qr-tag-best">Recomendado agora</span>'
-                            if is_rec
-                            else '<span class="qr-tag qr-tag-alt">Alternativa</span>'
-                        )
-                        showing_html = (
-                            '<span class="qr-tag qr-tag-best" style="margin-left:6px;">No mapa</span>'
-                            if is_showing
-                            else ""
-                        )
-                        _render_html(
-                            f"""
-                            <div class="{card_cls}">
-                              <div class="qr-option-head">
-                                <strong>{html.escape(ev.candidate.name)} — {html.escape(ev.duration_text)} ({html.escape(ev.distance_text)})</strong>
-                                <div>
-                                  <span class="qr-tag qr-tag-alt" style="margin-right:6px;">Conforto {ev.comfort_score}/100</span>
-                                  {tag_html}{showing_html}
-                                </div>
-                              </div>
-                              <div style="font-size:0.9rem; color:{palette['text']};">{html.escape(ev.short_reason)}</div>
-                              <div class="qr-meta-row">
-                                <span>🔊 {html.escape(ev.noise_label)}</span>
-                                <span>🚶 {html.escape(ev.traffic_label)}</span>
-                                <span>☀️ {html.escape(ev.glare_label)}</span>
-                                <span>🌿 {ev.nearby_refuges} lugares de pausa</span>
-                              </div>
-                            </div>
-                            """
-                        )
-                        if not is_showing:
-                            if st.button(f"🗺️ Ver {ev.candidate.name} no mapa", key=f"pick_route_{i}"):
-                                st.session_state["manual_route_idx"] = i
-                                st.session_state["routes_compared"] = True
-                                st.rerun()
 
     # =======================================================================
-    # VISÃO 2: LOCAIS CALMOS (Refúgios, Respiração 4-4-4 e Cartões CAA)
+    # VISÃO 2: LOCAIS CALMOS (Mapa de Refúgios + Grade completa de Cartões CAA)
     # =======================================================================
     elif st.session_state["active_view"] == "locais":
         active_caa = st.session_state.get("active_caa_idx")
@@ -2422,8 +1311,8 @@ if state:
             _render_html(
                 f"""
                 <div class="qr-caa-spotlight">
-                  <div style="font-size:1.45rem; font-weight:800; color:{palette['text']}; margin-bottom:0.45rem;">{html.escape(c_title)}</div>
-                  <div style="font-size:1.12rem; color:{palette['text']}; line-height:1.5;">{html.escape(c_body)}</div>
+                  <div style="font-size:1.55rem; font-weight:800; color:{palette['text']}; margin-bottom:0.45rem;">{html.escape(c_title)}</div>
+                  <div style="font-size:1.14rem; color:{palette['text']}; line-height:1.5;">{html.escape(c_body)}</div>
                 </div>
                 """
             )
@@ -2431,57 +1320,174 @@ if state:
                 st.session_state["active_caa_idx"] = None
                 st.rerun()
 
-        col_r1, col_r2 = st.columns([1.22, 1.0], gap="large")
+        col_r1, col_r2 = st.columns([1.2, 1.0], gap="large")
         with col_r1:
-            st.markdown("### 🌿 Locais reais para descansar no caminho")
-            st.caption("Praças, parques e bibliotecas encontrados ao longo do trajeto atual.")
+            st.markdown("### 🌿 Mapa de locais calmos no corredor")
+            st.caption("Praças, parques e bibliotecas ao longo do trajeto atual (pontos verdes no mapa).")
+            refuge_map_html = render_leaflet_map(
+                state["origin"],
+                state["destination"],
+                state["osrm_routes"],
+                map_selected_idx,
+                state["refuges"],
+                [],
+                palette,
+                show_hotspots=False,
+                is_gps_origin=gps_active,
+            )
+            components.html(refuge_map_html, height=340)
+
+        with col_r2:
+            st.markdown("### 🪑 Pontos de descanso encontrados")
             if state["refuges"]:
+                st.caption(f"Encontramos {len(state['refuges'])} espaços tranquilos perto do seu trajeto.")
                 cards = "".join(
                     f'<div class="qr-refuge-card"><div style="font-weight:700; color:{palette["text"]}; margin-bottom:0.2rem;">{html.escape(r["name"])}</div><div style="font-size:0.84rem; color:{palette["accent"]}; font-weight:700;">{html.escape(r["kind"])}</div></div>'
-                    for r in state["refuges"]
+                    for r in state["refuges"][:8]
                 )
                 _render_html(f'<div class="qr-refuge-grid">{cards}</div>')
             else:
-                st.info("Não encontramos parques ou bibliotecas cadastrados exatamente neste trecho no mapa aberto.")
-
-        with col_r2:
-            st.markdown("### 🫁 Modo Pausa & Cartões rápidos (CAA)")
-            _render_html(
-                """
-                <div class="qr-breath-card">
-                  <div class="qr-breath-orb" aria-hidden="true"></div>
-                  <div>
-                    <strong style="font-size:0.96rem;">Respiração guiada (4–4–4)</strong><br/>
-                    <span style="font-size:0.87rem;">Inspire devagar contando até <strong>4</strong> • Segure por <strong>4</strong> • Solte o ar contando até <strong>4</strong>.</span>
-                  </div>
-                </div>
-                """
-            )
-            if st.button("🫁 Concluí uma respiração calma (+15 gotinhas)", type="primary", use_container_width=True):
-                st.session_state["pauses_logged"] += 1
-                st.toast("Pausa registrada! +15 Gotinhas de Calma 🌿")
-                st.rerun()
-
-            st.caption("Toque em um cartão abaixo para ampliar na tela e mostrar facilmente quando não quiser falar:")
-            for idx_c, (title_caa, body_caa) in enumerate(CAA_QUICK_CARDS):
                 _render_html(
                     f"""
-                    <div class="qr-caa-card">
-                      <div style="font-weight:700; font-size:0.97rem; color:{palette['text']};">{html.escape(title_caa)}</div>
-                      <div style="font-size:0.86rem; color:{palette['muted']}; margin-top:0.2rem;">{html.escape(body_caa)}</div>
+                    <div class="qr-hero-card">
+                      <div style="font-weight:800; font-size:1rem; color:{palette['text']}; margin-bottom:0.35rem;">
+                        Nenhum parque cadastrado pelo mapa aberto neste trecho agora
+                      </div>
+                      <div style="font-size:0.88rem; color:{palette['muted']}; line-height:1.5;">
+                        Você ainda pode descansar em ruas internas arborizadas, entradas de bibliotecas, cafés calmos ou iniciar uma respiração guiada com o Nino.
+                      </div>
                     </div>
                     """
                 )
-                if st.button("Ampliar na tela", key=f"open_caa_{idx_c}"):
+            btn_l1, btn_l2 = st.columns(2, gap="small")
+            with btn_l1:
+                if st.button("🫁 Abrir Modo Pausa", type="primary", use_container_width=True, key="locais_open_pause"):
+                    st.session_state["return_to_walking"] = False
+                    st.session_state["active_view"] = "pausa"
+                    st.rerun()
+            with btn_l2:
+                if st.button("🔄 Atualizar refúgios", use_container_width=True, key="locais_refresh_refuges"):
+                    fetch_corridor_elements.clear()
+                    _compute_and_store_route(origin_text, dest_text)
+                    st.toast("Busca de locais calmos atualizada 🌿")
+                    st.rerun()
+
+        # Grade horizontal full-width para os 3 Cartões CAA (aproveitando 100% da tela)
+        _render_html('<div style="height:0.9rem;"></div>')
+        st.markdown("### 💬 Cartões rápidos de comunicação (CAA)")
+        st.caption("Toque em qualquer cartão para ampliar na tela e mostrar com facilidade quando não quiser falar:")
+        caa_cols = st.columns(len(CAA_QUICK_CARDS), gap="medium")
+        for idx_c, (title_caa, body_caa) in enumerate(CAA_QUICK_CARDS):
+            with caa_cols[idx_c]:
+                _render_html(
+                    f"""
+                    <div class="qr-caa-card" style="min-height:112px;">
+                      <div style="font-weight:700; font-size:0.97rem; color:{palette['text']};">{html.escape(title_caa)}</div>
+                      <div style="font-size:0.86rem; color:{palette['muted']}; margin-top:0.28rem; line-height:1.45;">{html.escape(body_caa)}</div>
+                    </div>
+                    """
+                )
+                if st.button("Ampliar na tela", use_container_width=True, key=f"open_caa_{idx_c}"):
                     st.session_state["active_caa_idx"] = idx_c
                     st.rerun()
 
     # =======================================================================
-    # VISÃO 3: MEU RITMO (Estado emocional, Jornada com Nino, Checklist)
+    # VISÃO 3: MEU CÉU & MEU RITMO (Céu interativo + Salvar estilo Dontpad + Apagar)
     # =======================================================================
     elif st.session_state["active_view"] == "ritmo":
-        st.markdown("### ☁️ Como você está agora?")
-        st.caption("Escolha como se sente hoje — o Nino e o cálculo do caminho se ajustam automaticamente.")
+        _sky_cloud = build_cloud_mascot_state(
+            profile_name=profile_name,
+            emotion_key=emotion_key,
+            weather=weather,
+            traffic=traffic,
+            chosen=chosen,
+            season=season_info,
+            festival=festival_info,
+            refuges_count=len(state["refuges"]),
+        )
+
+        # Topo: Céu interativo vivo (esquerda) + Cofre estilo Dontpad para salvar/apagar (direita)
+        sky_col, pad_col = st.columns([1.45, 1.0], gap="large")
+        with sky_col:
+            st.markdown("### ☁️ Meu Céu com o Nino")
+            components.html(
+                _interactive_sky_canvas_html(_sky_cloud, journey.drops, journey.level_name, palette, calm_still=focus_mode),
+                height=325,
+            )
+            sk_b1, sk_b2 = st.columns(2, gap="small")
+            with sk_b1:
+                if st.button("💧 Coletar +10 Gotinhas do Céu", type="primary", use_container_width=True, key="btn_collect_sky"):
+                    st.session_state["sky_bonus_drops"] = int(st.session_state.get("sky_bonus_drops", 0)) + 10
+                    _persist_active_sky()
+                    st.toast("Você ganhou +10 Gotinhas de Calma no seu Céu! ✨")
+                    st.rerun()
+            with sk_b2:
+                if st.button("🫁 Respirar com o Nino", use_container_width=True, key="ritmo_open_pause"):
+                    st.session_state["return_to_walking"] = False
+                    st.session_state["active_view"] = "pausa"
+                    st.rerun()
+
+        with pad_col:
+            st.markdown("### 📝 Salvar meu Céu (estilo Dontpad)")
+            st.caption("Sem cadastro e sem senha: escolha um nome só seu para salvar e reabrir depois — ou apagar tudo quando quiser.")
+            cur_slug = st.session_state.get("sky_slug", "")
+            slug_input = st.text_input(
+                "Nome do seu Céu (ex.: ceu-da-bia)",
+                value=cur_slug,
+                placeholder="Digite um apelido curto...",
+                key="sky_slug_input",
+            )
+            note_val = st.text_area(
+                "Caderninho calmo do meu Céu (anotações livres):",
+                value=st.session_state.get("calm_note", ""),
+                height=90,
+                placeholder="Ex.: Rua da Aurora é bem arborizada de manhã; fone ajuda no centro...",
+                key="calm_note_input",
+            )
+            st.session_state["calm_note"] = note_val
+
+            sp1, sp2 = st.columns(2, gap="small")
+            with sp1:
+                if st.button("💾 Abrir / Salvar Céu", type="primary", use_container_width=True, key="btn_save_sky"):
+                    clean = sanitize_sky_slug(slug_input)
+                    if not clean:
+                        st.warning("Digite um nome curto (letras ou números) para o seu Céu.")
+                    else:
+                        existing = load_sky(clean)
+                        if existing and clean != cur_slug:
+                            _apply_sky_data(existing, clean)
+                            st.query_params["ceu"] = clean
+                            st.toast(f"Céu '{clean}' carregado com sucesso! ☁️")
+                        else:
+                            st.session_state["sky_slug"] = clean
+                            _persist_active_sky()
+                            st.query_params["ceu"] = clean
+                            st.toast(f"Céu '{clean}' salvo! Guarde o link ?ceu={clean} ☁️")
+                        st.rerun()
+            with sp2:
+                if st.button("🗑️ Apagar meu Céu", use_container_width=True, key="btn_delete_sky"):
+                    target_del = sanitize_sky_slug(slug_input or cur_slug)
+                    if target_del:
+                        delete_sky(target_del)
+                    st.session_state["sky_slug"] = ""
+                    st.session_state["walks_logged"] = 0
+                    st.session_state["pauses_logged"] = 0
+                    st.session_state["sky_bonus_drops"] = 0
+                    st.session_state["calm_note"] = ""
+                    try:
+                        if "ceu" in st.query_params:
+                            del st.query_params["ceu"]
+                    except Exception:
+                        pass
+                    st.toast("Seu Céu foi apagado completamente 🌿")
+                    st.rerun()
+
+            if cur_slug:
+                st.caption(f"Ativo agora: **`?ceu={cur_slug}`** — basta salvar esse endereço nos favoritos para voltar ao seu Céu.")
+
+        # Como você está agora (largura total em 4 colunas)
+        _render_html('<div style="height:0.65rem;"></div>')
+        st.markdown("### 🌿 Como você está agora?")
         ecols = st.columns(len(EMOTIONAL_STATES), gap="small")
         for idx_e, (ekey, einfo) in enumerate(EMOTIONAL_STATES.items()):
             with ecols[idx_e]:
@@ -2493,23 +1499,26 @@ if state:
                     key=f"emo_btn_{ekey}",
                 ):
                     st.session_state["pending_emotion_key"] = ekey
+                    _persist_active_sky()
+                    st.toast("Nino e a rota se adaptaram ao seu momento ☁️")
                     st.rerun()
 
+        # Jornada + Decorações do Céu + Lista leve (largura equilibrada)
         _render_html('<div style="height:0.65rem;"></div>')
-        col_j1, col_j2 = st.columns([1.25, 1.0], gap="large")
+        col_j1, col_j2 = st.columns([1.35, 1.0], gap="large")
         with col_j1:
             _render_html(
                 f"""
                 <div class="qr-journey-hero">
                   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
                     <div>
-                      <div class="qr-ctx-kicker">Sua sintonia com o Nino</div>
+                      <div class="qr-ctx-kicker">Evolução do seu Céu</div>
                       <div style="font-size:1.38rem; font-weight:800; color:{palette['text']};">☁️ {html.escape(journey.level_name)}</div>
                     </div>
                     <div class="qr-live-pill">💧 {journey.drops} Gotinhas de Calma</div>
                   </div>
                   <div style="margin:0.85rem 0 0.35rem 0; font-size:0.85rem; color:{palette['muted']}; display:flex; justify-content:space-between;">
-                    <span>Próximo nível: <strong>{html.escape(journey.next_level_name)}</strong></span>
+                    <span>Próximo marco: <strong>{html.escape(journey.next_level_name)}</strong></span>
                     <span>{journey.progress_pct}%</span>
                   </div>
                   <div class="qr-meter-track"><div class="qr-meter-fill" style="width:{max(8, journey.progress_pct)}%; background:{palette['accent']};"></div></div>
@@ -2517,21 +1526,21 @@ if state:
                 </div>
                 """
             )
-            st.markdown("#### Selos acolhedores (sem pressa e sem punição)")
-            badge_cards = []
-            for b in journey.badges:
-                cls = "qr-badge-card unlocked" if b.unlocked else "qr-badge-card locked"
-                status_txt = "Conquistado ✨" if b.unlocked else "No seu tempo"
-                badge_cards.append(
+            st.markdown("#### Elementos desbloqueados no seu Céu & Selos")
+            deco_cards = []
+            for _dk, _dtitle, _dneed, _ddesc in SKY_DECORATIONS:
+                _unlk = journey.drops >= _dneed
+                cls = "qr-badge-card unlocked" if _unlk else "qr-badge-card locked"
+                st_txt = "No seu Céu ✨" if _unlk else f"{_dneed} gotinhas"
+                deco_cards.append(
                     f'<div class="{cls}">'
-                    f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.25rem;">'
-                    f'<span style="font-size:1.35rem;">{b.icon}</span>'
-                    f'<span class="qr-tag qr-tag-alt">{status_txt}</span></div>'
-                    f'<div style="font-weight:800; color:{palette["text"]}; font-size:0.94rem;">{html.escape(b.title)}</div>'
-                    f'<div style="font-size:0.83rem; color:{palette["muted"]}; margin-top:0.2rem; line-height:1.4;">{html.escape(b.description)}</div>'
+                    f'<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.2rem;">'
+                    f'<strong style="font-size:0.94rem; color:{palette["text"]};">{html.escape(_dtitle)}</strong>'
+                    f'<span class="qr-tag qr-tag-alt">{st_txt}</span></div>'
+                    f'<div style="font-size:0.82rem; color:{palette["muted"]};">{html.escape(_ddesc)}</div>'
                     f"</div>"
                 )
-            _render_html(f'<div class="qr-badge-grid">{"".join(badge_cards)}</div>')
+            _render_html(f'<div class="qr-badge-grid">{"".join(deco_cards)}</div>')
 
         with col_j2:
             st.markdown("#### Lista leve antes de sair")
@@ -2542,7 +1551,7 @@ if state:
             _render_html(
                 f"""
                 <div class="qr-why-box" style="margin-top:0.9rem;">
-                  <strong>Seu resumo de cuidado hoje:</strong><br/>
+                  <strong>Seu resumo de cuidado:</strong><br/>
                   • Caminhadas registradas: <strong>{st.session_state['walks_logged']}</strong><br/>
                   • Pausas para respirar: <strong>{st.session_state['pauses_logged']}</strong><br/>
                   • Preparo antes de sair: <strong>{checklist_done} de {len(checklist_items)}</strong>
@@ -2576,12 +1585,30 @@ if state:
             </div>
             """
         )
+        _render_html('<div style="height:0.8rem;"></div>')
         st.caption(
             "Todo o cálculo acontece automaticamente em segundos nos bastidores, mantendo a tela leve e fácil de usar."
         )
+        c_q1, c_q2, c_q3, c_q4 = st.columns(4, gap="small")
+        with c_q1:
+            if st.button("🗺️ Planejar rota", type="primary", use_container_width=True, key="como_go_plan"):
+                st.session_state["active_view"] = "planejar"
+                st.rerun()
+        with c_q2:
+            if st.button("🌿 Locais calmos", use_container_width=True, key="como_go_locais"):
+                st.session_state["active_view"] = "locais"
+                st.rerun()
+        with c_q3:
+            if st.button("🫁 Modo Pausa", use_container_width=True, key="como_go_pausa"):
+                st.session_state["active_view"] = "pausa"
+                st.rerun()
+        with c_q4:
+            if st.button("☁️ Meu Céu", use_container_width=True, key="como_go_ceu"):
+                st.session_state["active_view"] = "ritmo"
+                st.rerun()
 
-    # Mascote flutuante Nuvem Viva (Nino) conectando perfil, emoção, clima, estação e festividade
-    if show_mascot:
+    # Mascote flutuante Nuvem Viva (Nino) — oculta na tela de Pausa onde o Nino já é protagonista
+    if show_mascot and (not focus_mode) and st.session_state["active_view"] not in ("pausa", "ritmo"):
         cloud_state = build_cloud_mascot_state(
             profile_name=profile_name,
             emotion_key=emotion_key,
@@ -2597,5 +1624,6 @@ if state:
                 cloud_state,
                 calm_still=focus_mode,
                 walking_mode=bool(st.session_state["walking_mode"]),
+                sky_slug=st.session_state.get("sky_slug", ""),
             )
         )
