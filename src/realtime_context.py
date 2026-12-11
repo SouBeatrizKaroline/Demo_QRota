@@ -7,6 +7,8 @@ gerar a linha do tempo previsível do trajeto e explicar a escolha em linguagem 
 
 from __future__ import annotations
 
+from datetime import date
+
 from dataclasses import dataclass
 from datetime import datetime
 import json
@@ -38,6 +40,44 @@ WMO_WEATHER_MAP: Dict[int, Tuple[str, str]] = {
     96: ("Tempestade com granizo", "⛈️"),
     99: ("Tempestade intensa", "⛈️"),
 }
+
+COMMERCIAL_MARKET_KEYWORDS = (
+    "mercado",
+    "supermercado",
+    "hiper",
+    "atacad",
+    "feira",
+    "shopping",
+    "comercio",
+    "comercial",
+    "galeria",
+    "centro",
+    "terminal",
+    "estacao",
+    "estação",
+    "bar",
+    "restaurante",
+    "padaria",
+    "loja",
+)
+
+
+def get_seasonal_movement_factor(ref_date: Optional[date] = None) -> Tuple[float, float, str]:
+    """Retorna (bonus_multiplicador, bonus_db_comercio, rotulo) conforme epoca movimentada do ano."""
+    d = ref_date or date.today()
+    m, day = d.month, d.day
+    if m == 12 and 1 <= day <= 25:
+        return 0.12, 3.5, "movimento de Natal e fim de ano no comércio"
+    if m == 11 and 15 <= day <= 30:
+        return 0.08, 2.5, "movimento comercial de Black Friday"
+    if m == 6 and 15 <= day <= 30:
+        return 0.10, 3.0, "movimento de festas juninas"
+    if m == 2 and 1 <= day <= 25:
+        return 0.12, 3.5, "movimento de Carnaval"
+    if (m == 5 and 1 <= day <= 14) or (m == 10 and 1 <= day <= 12):
+        return 0.06, 1.8, "movimento comercial de data comemorativa"
+    return 0.0, 0.0, ""
+
 
 MAJOR_ROAD_KEYWORDS = (
     "avenida",
@@ -311,8 +351,13 @@ def infer_traffic_context(
         base_mult = round(base_mult + 0.08, 2)
         reason = f"{reason} • vários cruzamentos na área"
 
+    seas_mult, _, seas_label = get_seasonal_movement_factor()
+    if seas_mult > 0.0 and 8 <= hour <= 21:
+        base_mult = round(min(1.52, base_mult + seas_mult), 2)
+        reason = f"{reason} • {seas_label}"
+
     if weather.us_aqi > 75:
-        base_mult = round(min(1.45, base_mult + 0.07), 2)
+        base_mult = round(min(1.55, base_mult + 0.07), 2)
         reason = f"{reason} • {weather.air_label} (AQI {weather.us_aqi})"
     else:
         reason = f"{reason} • {weather.air_label}"
@@ -577,23 +622,43 @@ def evaluate_osrm_route(
                 nearby_refuges += 1
                 help_score_bonus += 5.0
 
+    commercial_steps = sum(
+        1
+        for s in steps
+        if any(kw in str(s.get("name", "")).lower() for kw in COMMERCIAL_MARKET_KEYWORDS)
+    )
+    nearby_commerce = sum(
+        1
+        for h in hotspots
+        if any(kw in f"{h.get('name', '')} {h.get('kind', '')}".lower() for kw in COMMERCIAL_MARKET_KEYWORDS)
+        and any(abs(lat - h["lat"]) < 0.0022 and abs(lon - h["lon"]) < 0.0022 for lon, lat in sampled)
+    )
+    commerce_factor = min(1.0, (commercial_steps / max(len(steps), 1)) * 1.4 + nearby_commerce * 0.18)
+    is_business_hours = 8 <= weather.local_hour <= 21
+    _, seas_db, seas_label = get_seasonal_movement_factor()
+
     has_refuge = nearby_refuges > 0
     hotspot_factor = min(1.0, nearby_hotspots / 8.0)
 
     wind_penalty = 3.0 if weather.wind_kmh >= 24.0 else (1.5 if weather.wind_kmh >= 16.0 else 0.0)
     rain_noise = 3.5 if weather.precipitation_mm >= 0.2 else 0.0
-    base_noise = 46.5 + 26.0 * ratio_major + 9.0 * hotspot_factor + wind_penalty + rain_noise
+    commerce_noise = (5.5 * commerce_factor + (seas_db * (0.4 + 0.6 * commerce_factor))) if is_business_hours else 1.2 * commerce_factor
+    car_flow_noise = 4.0 * ratio_major * max(0.0, traffic.multiplier - 0.95)
+    mode_acoustic_adj = -2.5 if transport_mode == "carro" else (1.8 if transport_mode == "transporte_publico" else 0.0)
+
+    base_noise = 46.5 + 26.0 * ratio_major + 9.0 * hotspot_factor + wind_penalty + rain_noise + commerce_noise + car_flow_noise + mode_acoustic_adj
     noise_db = round(
-        max(42.0, min(90.0, base_noise * (0.86 + 0.14 * traffic.multiplier) - (4.5 if has_refuge else 0.0) + min(18.0, ov_noise_add))),
+        max(42.0, min(92.0, base_noise * (0.86 + 0.14 * traffic.multiplier) - (4.5 if has_refuge else 0.0) + min(18.0, ov_noise_add))),
         1,
     )
 
     aqi_bump = 0.06 if (weather.us_aqi > 75 and ratio_major > 0.25) else 0.0
-    raw_crowd = (0.16 + 0.48 * ratio_major + 0.24 * hotspot_factor + aqi_bump) * traffic.multiplier
+    commerce_crowd_add = (0.18 * commerce_factor) if is_business_hours else (0.05 * commerce_factor)
+    raw_crowd = (0.16 + 0.48 * ratio_major + 0.24 * hotspot_factor + aqi_bump + commerce_crowd_add) * traffic.multiplier
     crowd_index = round(max(0.08, min(0.98, raw_crowd - (0.06 if has_refuge else 0.0) + min(0.36, ov_crowd_add))), 2)
 
     if not weather.is_day:
-        glare_index = round(max(0.10, min(0.92, 0.15 + 0.45 * ratio_major + 0.15 * hotspot_factor + min(0.28, ov_glare_add))), 2)
+        glare_index = round(max(0.10, min(92.0 / 100.0, 0.15 + 0.45 * ratio_major + 0.15 * hotspot_factor + min(0.28, ov_glare_add))), 2)
     else:
         sun_factor = max(0.25, 1.0 - (weather.cloud_cover_pct / 130.0))
         uv_boost = min(0.32, weather.uv_index * 0.035)
@@ -631,6 +696,10 @@ def evaluate_osrm_route(
     if nearby_refuges > 0:
         plural = "lugar de pausa" if nearby_refuges == 1 else "lugares de pausa"
         reasons.append(f"tem {nearby_refuges} {plural} por perto")
+    if commerce_factor >= 0.25 and is_business_hours:
+        reasons.append("cruza área de comércio ou mercado mais movimentada")
+    if seas_label and is_business_hours and (commerce_factor >= 0.2 or ratio_major >= 0.35):
+        reasons.append(f"considera {seas_label}")
     if nearby_hotspots >= 5:
         reasons.append(f"passa por {nearby_hotspots} cruzamentos ou paradas")
     if personal_overloads:
