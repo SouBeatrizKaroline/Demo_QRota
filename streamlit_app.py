@@ -876,8 +876,18 @@ def _compute_and_store_route(orig_q: str, dest_q: str) -> None:
             weather = cached_realtime_weather(mid_lat, mid_lon)
             traffic = infer_traffic_context(weather, hotspot_count=len(hotspots))
 
+            user_marked = list(st.session_state.get("marked_places", []))
             evaluations: List[RouteEvaluation] = [
-                evaluate_osrm_route(i, r, refuges, hotspots, weather, traffic, transport_mode=t_mode)
+                evaluate_osrm_route(
+                    i,
+                    r,
+                    refuges,
+                    hotspots,
+                    weather,
+                    traffic,
+                    transport_mode=t_mode,
+                    marked_places=user_marked,
+                )
                 for i, r in enumerate(osrm_routes)
             ]
 
@@ -944,7 +954,8 @@ def _compute_and_store_route(orig_q: str, dest_q: str) -> None:
             )
             chosen_idx = qaoa_idx if result.sensory_reduction_pct >= 0 else best_idx
 
-            st.session_state["qrota_key"] = ("v7", orig_q, dest_q, s_noise, s_crowd, s_glare, s_dist, st.session_state.get("transport_mode", "caminhada"))
+            _mp_sig = tuple((p.get("id"), p.get("kind"), p.get("lat"), p.get("lon")) for p in st.session_state.get("marked_places", []))
+            st.session_state["qrota_key"] = ("v8", orig_q, dest_q, s_noise, s_crowd, s_glare, s_dist, st.session_state.get("transport_mode", "caminhada"), _mp_sig)
             st.session_state["manual_route_idx"] = None
             st.session_state["walk_step_idx"] = 0
             st.session_state["qrota_state"] = {
@@ -967,7 +978,8 @@ def _compute_and_store_route(orig_q: str, dest_q: str) -> None:
         )
 
 
-current_query_key = ("v7", origin_text, dest_text, s_noise, s_crowd, s_glare, s_dist, st.session_state.get("transport_mode", "caminhada"))
+_cur_mp_sig = tuple((p.get("id"), p.get("kind"), p.get("lat"), p.get("lon")) for p in st.session_state.get("marked_places", []))
+current_query_key = ("v8", origin_text, dest_text, s_noise, s_crowd, s_glare, s_dist, st.session_state.get("transport_mode", "caminhada"), _cur_mp_sig)
 if st.session_state.get("qrota_key") != current_query_key:
     _compute_and_store_route(origin_text, dest_text)
 
@@ -1432,6 +1444,8 @@ if state:
                             </div>
                             {_comfort_ring_svg(chosen.comfort_score, palette)}
                           </div>
+                          {f'<div style="background:{palette["warn_soft"]}; border:1px solid #DC2626; border-radius:12px; padding:0.5rem 0.72rem; font-size:0.82rem; color:{palette["text"]}; margin-bottom:0.6rem;">⚠️ <strong>Sobrecarga marcada no trajeto:</strong> {html.escape(", ".join(chosen.personal_overloads))}</div>' if getattr(chosen, "personal_overloads", ()) else ""}
+                          {f'<div style="background:{palette["good_soft"]}; border:1px solid {palette["good"]}; border-radius:12px; padding:0.5rem 0.72rem; font-size:0.82rem; color:{palette["text"]}; margin-bottom:0.6rem;">🌿 <strong>Seu espaço de apoio perto da rota:</strong> {html.escape(", ".join(chosen.personal_helps))}</div>' if getattr(chosen, "personal_helps", ()) else ""}
                           <div class="qr-why-box">
                             <strong>Por que este caminho?</strong><br/>
                             {html.escape(why_text)}
