@@ -5,7 +5,7 @@ from __future__ import annotations
 import html
 import json
 import urllib.parse
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .realtime_context import RouteStepCue, format_duration_pt, format_km_pt
 from .sensory_atmosphere import CloudMascotState, render_cloud_mascot_svg
@@ -178,7 +178,7 @@ def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
             }},
             (err) => {{
               btn.disabled = false;
-              btn.textContent = '📍 Minha localização';
+              btn.textContent = '📍 Usar minha localização atual';
               if (err && err.code === 1) {{
                 statusEl.textContent = 'Permissão negada no navegador. Você pode digitar sua rua ou bairro no campo acima.';
               }} else {{
@@ -326,6 +326,7 @@ def render_leaflet_map(
     walking_mode: bool = False,
     walk_progress_ratio: float = 0.0,
     speed_m_per_min: float = 75.0,
+    marked_places: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     routes_js = []
     for i, r in enumerate(osrm_routes):
@@ -344,6 +345,18 @@ def render_leaflet_map(
     center_lat = (origin[0] + destination[0]) / 2.0
     center_lon = (origin[1] + destination[1]) / 2.0
     hotspots_to_draw = hotspots if show_hotspots else []
+    marked_to_draw = [
+        {
+            "name": str(mp.get("name", "")),
+            "kind": str(mp.get("kind", "ajuda")),
+            "reasons": list(mp.get("reasons") or []),
+            "note": str(mp.get("note", "")),
+            "lat": float(mp["lat"]),
+            "lon": float(mp["lon"]),
+        }
+        for mp in (marked_places or [])
+        if mp.get("lat") is not None and mp.get("lon") is not None
+    ]
 
     walk_pos_js = "null"
     if walking_mode and routes_js:
@@ -501,6 +514,23 @@ def render_leaflet_map(
             fillColor: '#F59E0B',
             fillOpacity: 0.72
           }}).addTo(map).bindPopup('<strong>' + hp.name + '</strong><br>' + hp.kind);
+        }});
+
+        const markedPlaces = {json.dumps(marked_to_draw)};
+        markedPlaces.forEach((mp) => {{
+          const isOverload = mp.kind === 'sobrecarga';
+          const bg = isOverload ? '#DC2626' : '#0F766E';
+          const glyph = isOverload ? '⚠️' : '🌿';
+          const badge = isOverload ? 'Espaço de sobrecarga' : 'Espaço que ajuda';
+          const pin = L.divIcon({{
+            className: '',
+            html: '<div class="qr-pin" style="background:' + bg + ';width:30px;height:30px;font-size:14px;">' + glyph + '</div>',
+            iconSize: [30, 30],
+            iconAnchor: [15, 15]
+          }});
+          const reasonsTxt = (mp.reasons && mp.reasons.length) ? ('<br><span style="font-size:11.5px;color:#475569;">' + mp.reasons.join(' • ') + '</span>') : '';
+          const noteTxt = mp.note ? ('<br><em style="font-size:11.5px;">' + mp.note + '</em>') : '';
+          L.marker([mp.lat, mp.lon], {{ icon: pin }}).addTo(map).bindPopup('<strong>' + glyph + ' ' + mp.name + '</strong><br><span>' + badge + '</span>' + reasonsTxt + noteTxt);
         }});
 
         const walkPos = {walk_pos_js};

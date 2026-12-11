@@ -815,5 +815,56 @@ def build_app_css(
         font-size: 0.73rem;
         color: {palette["muted"]};
       }}
+      /* Tela de Login direta estilo Dontpad */
+      .qr-login-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 26px;
+        padding: 1.75rem 1.8rem 1.5rem 1.8rem;
+        box-shadow: {palette["shadow"]};
+        margin-bottom: 1rem;
+      }}
+      .qr-login-url-pill {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: {palette["accent_soft"]};
+        color: {palette["accent"]};
+        border: 1px solid {palette["border"]};
+        border-radius: 999px;
+        padding: 0.32rem 0.8rem;
+        font-size: 0.84rem;
+        font-weight: 700;
+        margin-top: 0.35rem;
+      }}
+      /* Cartões de Espaços Marcados (Sobrecarga / Ajuda) */
+      .qr-space-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-left: 5px solid {palette["accent"]};
+        border-radius: 16px;
+        padding: 0.9rem 1rem;
+        margin-bottom: 0.65rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-space-overload {{
+        border-left-color: #DC2626;
+        background: {palette["warn_soft"]};
+      }}
+      .qr-space-help {{
+        border-left-color: {palette["good"]};
+        background: {palette["good_soft"]};
+      }}
+      .qr-reason-chip {{
+        display: inline-block;
+        background: {palette["surface"]};
+        border: 1px solid {palette["border"]};
+        color: {palette["text"]};
+        border-radius: 999px;
+        padding: 0.16rem 0.58rem;
+        font-size: 0.76rem;
+        font-weight: 600;
+        margin: 0.22rem 0.25rem 0 0;
+      }}
     </style>
     """
