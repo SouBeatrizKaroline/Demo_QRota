@@ -1,7 +1,8 @@
 """Interface acessível, inclusiva e de baixa sobrecarga do QRota.
 
 Conecta mapas reais (OpenStreetMap, Nominatim, OSRM, Overpass), clima, UV e qualidade do ar
-em tempo real (Open-Meteo) e otimização quântica (IBM Qiskit QAOA), com a mascote flutuante Lumi.
+em tempo real (Open-Meteo), otimização inteligente nos bastidores, atmosfera sazonal/festiva
+sutil, estado emocional e a mascote flutuante Nuvem Viva (Nino).
 """
 
 from __future__ import annotations
@@ -19,17 +20,19 @@ import streamlit.components.v1 as components
 from src.graph_qubo import CandidateRoute, SensoryWeights, UrbanSegment
 from src.qaoa_router import QISKIT_AVAILABLE, optimize_calm_route
 import src.realtime_context as _rc
+import src.sensory_atmosphere as _sa
 
-# Garante recarga segura do submódulo durante hot-reload no Streamlit Cloud
+# Garante recarga segura dos submódulos durante hot-reload no Streamlit Cloud
 if not all(hasattr(_rc, _sym) for _sym in ("RouteStepCue", "build_mascot_message", "format_duration_pt", "format_km_pt")):
     _rc = importlib.reload(_rc)
+if not all(hasattr(_sa, _sym) for _sym in ("EMOTIONAL_STATES", "resolve_atmosphere", "build_cloud_mascot_state", "render_cloud_mascot_svg")):
+    _sa = importlib.reload(_sa)
 
 RealtimeWeather = _rc.RealtimeWeather
 RouteEvaluation = _rc.RouteEvaluation
 RouteStepCue = _rc.RouteStepCue
 TrafficContext = _rc.TrafficContext
 USER_AGENT = _rc.USER_AGENT
-build_mascot_message = _rc.build_mascot_message
 comfort_badge_pt = _rc.comfort_badge_pt
 evaluate_osrm_route = _rc.evaluate_osrm_route
 explain_recommendation = _rc.explain_recommendation
@@ -40,6 +43,14 @@ glare_label_pt = _rc.glare_label_pt
 infer_traffic_context = _rc.infer_traffic_context
 noise_label_pt = _rc.noise_label_pt
 traffic_label_pt = _rc.traffic_label_pt
+
+EMOTIONAL_STATES = _sa.EMOTIONAL_STATES
+FESTIVALS = _sa.FESTIVALS
+SEASONS = _sa.SEASONS
+CloudMascotState = _sa.CloudMascotState
+build_cloud_mascot_state = _sa.build_cloud_mascot_state
+render_cloud_mascot_svg = _sa.render_cloud_mascot_svg
+resolve_atmosphere = _sa.resolve_atmosphere
 
 try:
     import qiskit  # type: ignore
@@ -78,40 +89,61 @@ CAA_QUICK_CARDS = [
     ("🌿 Estou procurando um lugar tranquilo", "Preciso de um espaço com menos movimento e menos luz forte."),
 ]
 
+# Mescla dos 4 estilos visuais em paletas calmas, orgânicas e com alto conforto ocular
 THEMES = {
-    "Calmo": {
-        "bg": "#F4F7F6",
+    "Jardim & Brisa": {
+        "bg": "#F6F6F2",
         "surface": "#FFFFFF",
-        "surface_soft": "#EBF2F0",
-        "border": "#D5E3DF",
-        "text": "#152A2C",
-        "muted": "#4F686B",
-        "accent": "#0F766E",
-        "accent_soft": "#E2F2EF",
-        "warn": "#B45309",
-        "warn_soft": "#FEF3E2",
-        "good": "#15803D",
-        "good_soft": "#E6F5EA",
+        "surface_soft": "#EDF2EF",
+        "border": "#D8E2DC",
+        "text": "#182B2D",
+        "muted": "#51696C",
+        "accent": "#1F6E65",
+        "accent_soft": "#E2F1EE",
+        "warn": "#B5622A",
+        "warn_soft": "#FBF1E6",
+        "good": "#22784B",
+        "good_soft": "#E6F4EC",
         "map_tiles": "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-        "route_main": "#0F766E",
-        "route_alt": "#C26D3A",
+        "route_main": "#1F6E65",
+        "route_alt": "#C47443",
+        "is_dark": False,
     },
-    "Noturno suave": {
-        "bg": "#0F171A",
-        "surface": "#162226",
-        "surface_soft": "#1D2C31",
-        "border": "#2A3E45",
-        "text": "#EAF2F1",
-        "muted": "#9BB3B6",
-        "accent": "#34D399",
-        "accent_soft": "#13352D",
-        "warn": "#F59E0B",
-        "warn_soft": "#332612",
-        "good": "#4ADE80",
-        "good_soft": "#143322",
+    "Refúgio Pastel": {
+        "bg": "#F6F5F9",
+        "surface": "#FFFFFF",
+        "surface_soft": "#EEEBF5",
+        "border": "#DDD8EA",
+        "text": "#232536",
+        "muted": "#5C6078",
+        "accent": "#5A6B91",
+        "accent_soft": "#E7ECF6",
+        "warn": "#A86443",
+        "warn_soft": "#FAF0EA",
+        "good": "#3A7A68",
+        "good_soft": "#E7F3EF",
+        "map_tiles": "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+        "route_main": "#5A6B91",
+        "route_alt": "#C18367",
+        "is_dark": False,
+    },
+    "Noturno Aconchegante": {
+        "bg": "#11191E",
+        "surface": "#182329",
+        "surface_soft": "#1F2D35",
+        "border": "#2C3E48",
+        "text": "#EBF2F1",
+        "muted": "#9BB0B6",
+        "accent": "#4FD1C5",
+        "accent_soft": "#163536",
+        "warn": "#E5A54B",
+        "warn_soft": "#322717",
+        "good": "#5CD696",
+        "good_soft": "#163526",
         "map_tiles": "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-        "route_main": "#34D399",
-        "route_alt": "#F59E0B",
+        "route_main": "#4FD1C5",
+        "route_alt": "#E5A54B",
+        "is_dark": True,
     },
     "Alto Contraste": {
         "bg": "#FFFFFF",
@@ -129,6 +161,7 @@ THEMES = {
         "map_tiles": "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
         "route_main": "#0B5D56",
         "route_alt": "#B45309",
+        "is_dark": False,
     },
 }
 
@@ -252,7 +285,7 @@ def cached_realtime_weather(lat_r: float, lon_r: float) -> RealtimeWeather:
     return fetch_realtime_weather(lat_r, lon_r)
 
 
-def _meter_html(label: str, value_text: str, ratio_0_1: float, palette: Dict[str, str]) -> str:
+def _meter_html(label: str, value_text: str, ratio_0_1: float, palette: Dict[str, Any]) -> str:
     pct = int(round(max(8.0, min(100.0, ratio_0_1 * 100.0))))
     bar_color = palette["good"] if ratio_0_1 <= 0.38 else (palette["warn"] if ratio_0_1 >= 0.68 else palette["accent"])
     return (
@@ -263,7 +296,7 @@ def _meter_html(label: str, value_text: str, ratio_0_1: float, palette: Dict[str
     )
 
 
-def _timeline_strip_html(timeline: Tuple[RouteStepCue, ...], palette: Dict[str, str]) -> str:
+def _timeline_strip_html(timeline: Tuple[RouteStepCue, ...], palette: Dict[str, Any]) -> str:
     if not timeline:
         return ""
     total_d = max(1, sum(c.distance_m for c in timeline))
@@ -291,37 +324,25 @@ def _timeline_strip_html(timeline: Tuple[RouteStepCue, ...], palette: Dict[str, 
     )
 
 
-def _floating_mascot_html(message: str, palette: Dict[str, str], calm_still: bool) -> str:
-    """Mascote flutuante Lumi em SVG suave com balão de ajuda recolhível (respeita Modo Foco)."""
-    anim_cls = "lumi-still" if calm_still else "lumi-float"
+def _floating_cloud_mascot_html(cloud: CloudMascotState, calm_still: bool) -> str:
+    """Mascote flutuante Nuvem Viva (Nino) com formato, cor e respiração adaptativos."""
+    anim_style = (
+        "animation: none;"
+        if calm_still
+        else f"animation: ninoFloat {cloud.breathing_seconds:.1f}s ease-in-out infinite;"
+    )
+    svg_markup = render_cloud_mascot_svg(cloud, size=66)
     return f"""
-    <div class="lumi-dock" aria-label="Assistente visual Lumi">
-      <details class="lumi-details" open>
-        <summary class="lumi-trigger {anim_cls}" title="Clique para abrir ou recolher a dica da Lumi">
-          <svg viewBox="0 0 72 72" width="60" height="60" role="img" aria-label="Mascote Lumi">
-            <defs>
-              <linearGradient id="lumiGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="{palette['accent']}"/>
-                <stop offset="100%" stop-color="#22C55E"/>
-              </linearGradient>
-            </defs>
-            <path d="M36 8 C37 2, 46 2, 48 9 C42 12, 38 11, 36 8 Z" fill="#22C55E"/>
-            <path d="M36 14 L36 8" stroke="#15803D" stroke-width="2.5" stroke-linecap="round"/>
-            <rect x="12" y="16" width="48" height="44" rx="22" fill="url(#lumiGrad)"/>
-            <circle cx="27" cy="36" r="3.4" fill="#FFFFFF"/>
-            <circle cx="45" cy="36" r="3.4" fill="#FFFFFF"/>
-            <circle cx="28" cy="35.3" r="1.3" fill="#0F172A"/>
-            <circle cx="46" cy="35.3" r="1.3" fill="#0F172A"/>
-            <ellipse cx="21" cy="42" rx="3.8" ry="2.2" fill="#FFFFFF" opacity="0.32"/>
-            <ellipse cx="51" cy="42" rx="3.8" ry="2.2" fill="#FFFFFF" opacity="0.32"/>
-            <path d="M31 44 Q36 48.5 41 44" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-          </svg>
-          <span class="lumi-pill-tag">Lumi</span>
+    <div class="nino-dock" aria-label="Assistente visual Nuvem Nino">
+      <details class="nino-details" open>
+        <summary class="nino-trigger" style="{anim_style} border-color:{cloud.stroke};" title="Clique para abrir ou recolher a dica do Nino">
+          {svg_markup}
+          <span class="nino-pill-tag" style="color:{cloud.stroke};">Nino</span>
         </summary>
-        <div class="lumi-bubble">
-          <div class="lumi-bubble-title">🌿 Lumi • sua guia calma</div>
-          <div class="lumi-bubble-text">{html.escape(message)}</div>
-          <div class="lumi-bubble-hint">Clique na Lumi para recolher ou abrir quando quiser.</div>
+        <div class="nino-bubble" style="border-color:{cloud.stroke};">
+          <div class="nino-bubble-title" style="color:{cloud.stroke};">☁️ {html.escape(cloud.mood_label)}</div>
+          <div class="nino-bubble-text">{html.escape(cloud.message)}</div>
+          <div class="nino-bubble-hint">A cor e o formato da nuvem acompanham seu estado, o clima e a estação. Clique para recolher.</div>
         </div>
       </details>
     </div>
@@ -335,7 +356,7 @@ def render_leaflet_map(
     selected_idx: int,
     refuges: List[Dict[str, Any]],
     hotspots: List[Dict[str, Any]],
-    palette: Dict[str, str],
+    palette: Dict[str, Any],
     show_hotspots: bool,
 ) -> str:
     routes_js = []
@@ -431,7 +452,7 @@ def render_leaflet_map(
 
         const pinA = L.divIcon({{
           className: '',
-          html: '<div class="qr-pin" style="background:#0F766E;">A</div>',
+          html: '<div class="qr-pin" style="background:{palette["route_main"]};">A</div>',
           iconSize: [30, 30],
           iconAnchor: [15, 15]
         }});
@@ -477,17 +498,17 @@ def render_leaflet_map(
 
 st.set_page_config(
     page_title="QRota • Caminhos mais tranquilos pela cidade",
-    page_icon="🌿",
+    page_icon="☁️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 # ---------------------------------------------------------------------------
-# Barra lateral enxuta em 3 passos (baixa sobrecarga cognitiva)
+# Barra lateral enxuta em passos simples (baixa sobrecarga cognitiva)
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("## 🌿 QRota")
-    st.caption("Planeje seu caminho a pé com calma, previsibilidade e menos cansaço.")
+    st.markdown("## ☁️ QRota")
+    st.caption("Caminhos a pé com calma, previsibilidade e conexão com seu ritmo e com o clima.")
 
     st.markdown("#### 1. Para onde vamos?")
     preset_choice = st.selectbox(
@@ -506,7 +527,19 @@ with st.sidebar:
     st.session_state["custom_orig"] = origin_text
     st.session_state["custom_dest"] = dest_text
 
-    st.markdown("#### 2. O que ajuda mais hoje?")
+    st.markdown("#### 2. Como você está agora?")
+    emotion_keys = list(EMOTIONAL_STATES.keys())
+    emotion_key = st.radio(
+        "Estado emocional ou sobrecarga",
+        options=emotion_keys,
+        format_func=lambda k: EMOTIONAL_STATES[k].label,
+        index=0,
+        label_visibility="collapsed",
+    )
+    emo_info = EMOTIONAL_STATES[emotion_key]
+    st.caption(emo_info.short_desc)
+
+    st.markdown("#### 3. O que ajuda mais hoje?")
     profile_name = st.radio(
         "Escolha um perfil rápido",
         options=list(SENSORY_PROFILES.keys()),
@@ -517,29 +550,55 @@ with st.sidebar:
     st.caption(profile_desc)
 
     with st.expander("Personalizar prioridades"):
-        s_noise = st.slider("Evitar barulho de trânsito", 0, 10, def_noise, key=f"noise_{profile_name}")
-        s_crowd = st.slider("Evitar ruas muito cheias", 0, 10, def_crowd, key=f"crowd_{profile_name}")
-        s_glare = st.slider("Evitar sol forte / claridade", 0, 10, def_glare, key=f"glare_{profile_name}")
-        s_dist = st.slider("Chegar mais rápido", 0, 10, def_dist, key=f"dist_{profile_name}")
-        qaoa_layers = st.slider("Camadas quânticas (QAOA p)", 1, 3, 2)
+        s_noise = st.slider("Evitar barulho de trânsito", 0, 10, min(10, def_noise + emo_info.noise_bonus), key=f"noise_{profile_name}_{emotion_key}")
+        s_crowd = st.slider("Evitar ruas muito cheias", 0, 10, min(10, def_crowd + emo_info.crowd_bonus), key=f"crowd_{profile_name}_{emotion_key}")
+        s_glare = st.slider("Evitar sol forte / claridade", 0, 10, min(10, def_glare + emo_info.glare_bonus), key=f"glare_{profile_name}_{emotion_key}")
+        s_dist = st.slider("Chegar mais rápido", 0, 10, def_dist, key=f"dist_{profile_name}_{emotion_key}")
 
     calc_btn = st.button("Encontrar caminho tranquilo", type="primary", use_container_width=True)
 
-    st.markdown("#### 3. Conforto da tela")
-    theme_name = st.radio(
-        "Aparência",
+    st.markdown("#### 4. Conforto da tela")
+    theme_name = st.selectbox(
+        "Visual da tela",
         options=list(THEMES.keys()),
-        horizontal=True,
-        label_visibility="collapsed",
+        index=0,
     )
     large_font = st.toggle("Letra maior (118%)", value=False)
     focus_mode = st.toggle("Modo Foco (menos detalhes e animações)", value=False)
-    show_mascot = st.toggle("Mostrar mascote Lumi", value=True)
+    show_mascot = st.toggle("Mostrar nuvem guia (Nino)", value=True)
 
+    with st.expander("Estação e festividades (automático)"):
+        season_override = st.selectbox(
+            "Estação do ano",
+            options=["auto"] + list(SEASONS.keys()),
+            format_func=lambda k: "Automático (hoje)" if k == "auto" else f"{SEASONS[k].icon} {SEASONS[k].name}",
+            index=0,
+        )
+        festival_override = st.selectbox(
+            "Festividade sutil",
+            options=["auto"] + list(FESTIVALS.keys()),
+            format_func=lambda k: "Automático (calendário)" if k == "auto" else f"{FESTIVALS[k].icon} {FESTIVALS[k].name}",
+            index=0,
+        )
+
+season_info, festival_info = resolve_atmosphere(season_override, festival_override)
 palette = THEMES[theme_name]
 font_px = "18px" if large_font else "15.5px"
 
-# CSS calmo, editorial e com animação suave da mascote Lumi
+# Toque sazonal/festivo super sutil no filete superior e nas pílulas (silenciado no Modo Foco ou Alto Contraste)
+use_seasonal_tint = (not focus_mode) and (theme_name != "Alto Contraste")
+seasonal_strip_color = (
+    festival_info.subtle_tint
+    if (use_seasonal_tint and festival_info.key != "nenhuma" and not palette["is_dark"])
+    else (season_info.accent_blend if use_seasonal_tint else palette["accent"])
+)
+seasonal_badge_bg = (
+    palette["surface_soft"]
+    if palette["is_dark"] or not use_seasonal_tint
+    else (festival_info.subtle_tint or season_info.subtle_tint)
+)
+
+# CSS calmo, mesclando os 4 visuais + filete sazonal sutil + Nuvem Viva (Nino)
 _render_html(
     f"""
     <style>
@@ -558,9 +617,17 @@ _render_html(
         color: {palette["text"]};
       }}
       .block-container {{
-        padding-top: 1.35rem;
+        padding-top: 1.1rem;
         padding-bottom: 5.5rem;
         max-width: 1240px;
+      }}
+      .qr-season-ribbon {{
+        height: 4px;
+        width: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, {palette["accent"]}, {seasonal_strip_color});
+        opacity: 0.72;
+        margin-bottom: 0.95rem;
       }}
       .qr-topbar {{
         display: flex;
@@ -583,17 +650,35 @@ _render_html(
         font-size: 0.98rem;
         line-height: 1.45;
       }}
+      .qr-pill-group {{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+      }}
       .qr-live-pill {{
         display: inline-flex;
         align-items: center;
-        gap: 0.45rem;
+        gap: 0.42rem;
         background: {palette["accent_soft"]};
         color: {palette["accent"]};
         border: 1px solid {palette["border"]};
         border-radius: 999px;
-        padding: 0.4rem 0.95rem;
-        font-size: 0.86rem;
+        padding: 0.38rem 0.9rem;
+        font-size: 0.84rem;
         font-weight: 700;
+      }}
+      .qr-season-pill {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.38rem;
+        background: {seasonal_badge_bg};
+        color: {palette["text"]};
+        border: 1px solid {palette["border"]};
+        border-radius: 999px;
+        padding: 0.38rem 0.88rem;
+        font-size: 0.82rem;
+        font-weight: 600;
       }}
       .qr-context-grid {{
         display: grid;
@@ -811,11 +896,11 @@ _render_html(
         padding: 1rem 1.15rem;
         margin-bottom: 0.75rem;
       }}
-      @keyframes lumiFloat {{
-        0%, 100% {{ transform: translateY(0px); }}
-        50% {{ transform: translateY(-7px); }}
+      @keyframes ninoFloat {{
+        0%, 100% {{ transform: translateY(0px) scale(1); }}
+        50% {{ transform: translateY(-6px) scale(1.025); }}
       }}
-      .lumi-dock {{
+      .nino-dock {{
         position: fixed;
         right: 22px;
         bottom: 20px;
@@ -824,12 +909,12 @@ _render_html(
         flex-direction: column;
         align-items: flex-end;
       }}
-      .lumi-details {{
+      .nino-details {{
         display: flex;
         flex-direction: column-reverse;
         align-items: flex-end;
       }}
-      .lumi-trigger {{
+      .nino-trigger {{
         list-style: none;
         cursor: pointer;
         display: inline-flex;
@@ -838,47 +923,39 @@ _render_html(
         background: {palette["surface"]};
         border: 2px solid {palette["accent"]};
         border-radius: 999px;
-        padding: 6px 14px 6px 8px;
+        padding: 5px 14px 5px 8px;
         box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
         user-select: none;
       }}
-      .lumi-trigger::-webkit-details-marker {{ display: none; }}
-      .lumi-float {{
-        animation: lumiFloat 4.4s ease-in-out infinite;
-      }}
-      .lumi-still {{
-        animation: none;
-      }}
+      .nino-trigger::-webkit-details-marker {{ display: none; }}
       @media (prefers-reduced-motion: reduce) {{
-        .lumi-float {{ animation: none; }}
+        .nino-trigger {{ animation: none !important; }}
       }}
-      .lumi-pill-tag {{
+      .nino-pill-tag {{
         font-weight: 800;
         font-size: 0.88rem;
-        color: {palette["accent"]};
       }}
-      .lumi-bubble {{
-        max-width: 310px;
+      .nino-bubble {{
+        max-width: 320px;
         background: {palette["surface"]};
         color: {palette["text"]};
         border: 1.5px solid {palette["border"]};
         border-radius: 18px 18px 4px 18px;
-        padding: 0.9rem 1rem;
+        padding: 0.92rem 1.02rem;
         margin-bottom: 10px;
         box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
       }}
-      .lumi-bubble-title {{
+      .nino-bubble-title {{
         font-weight: 800;
         font-size: 0.84rem;
-        color: {palette["accent"]};
         margin-bottom: 0.3rem;
       }}
-      .lumi-bubble-text {{
+      .nino-bubble-text {{
         font-size: 0.88rem;
         line-height: 1.48;
         color: {palette["text"]};
       }}
-      .lumi-bubble-hint {{
+      .nino-bubble-hint {{
         margin-top: 0.45rem;
         font-size: 0.74rem;
         color: {palette["muted"]};
@@ -887,7 +964,8 @@ _render_html(
     """
 )
 
-# Normalização dos pesos para o motor QUBO/QAOA
+# Motor inteligente de otimização atua nos bastidores sem expor termos técnicos
+qaoa_layers = 2
 total_w = max(1, s_noise + s_crowd + s_glare + s_dist)
 weights = SensoryWeights(
     noise_weight=round(s_noise / total_w, 3),
@@ -1001,17 +1079,35 @@ if calc_btn or st.session_state.get("qrota_key") != current_query_key:
 state = st.session_state.get("qrota_state")
 
 # ---------------------------------------------------------------------------
-# Topo limpo
+# Topo limpo com detalhe sazonal e festivo sutil
 # ---------------------------------------------------------------------------
+if use_seasonal_tint:
+    _render_html('<div class="qr-season-ribbon"></div>')
+
 live_status_text = "Dados ao vivo" if (state and state["weather"].is_live) else "Mapa real conectado"
+season_pill = (
+    f'<div class="qr-season-pill">{season_info.icon} {html.escape(season_info.name)}</div>'
+    if not focus_mode
+    else ""
+)
+festival_pill = (
+    f'<div class="qr-season-pill">{html.escape(festival_info.badge_text)}</div>'
+    if (not focus_mode and festival_info.key != "nenhuma" and festival_info.badge_text)
+    else ""
+)
+
 _render_html(
     f"""
     <div class="qr-topbar">
       <div>
         <h1 class="qr-brand-title">Seu caminho mais tranquilo</h1>
-        <p class="qr-brand-sub">Unimos mapa real, clima, luz do sol, qualidade do ar e trânsito de agora para indicar o trajeto mais confortável para você.</p>
+        <p class="qr-brand-sub">Mapa real, clima, sol, qualidade do ar, estação e seu estado de agora trabalhando juntos para você caminhar com conforto.</p>
       </div>
-      <div class="qr-live-pill">● {html.escape(live_status_text)}</div>
+      <div class="qr-pill-group">
+        {season_pill}
+        {festival_pill}
+        <div class="qr-live-pill">● {html.escape(live_status_text)}</div>
+      </div>
     </div>
     """
 )
@@ -1031,13 +1127,18 @@ if state:
         if weather.precipitation_mm >= 0.2
         else f"Sem chuva • Sensação {weather.feels_like_c:.0f}°C • Vento {weather.wind_kmh:.0f} km/h"
     )
+    festival_note_html = (
+        f"<br/><strong>{html.escape(festival_info.name)}:</strong> {html.escape(festival_info.sensory_tip)}"
+        if (not focus_mode and festival_info.key != "nenhuma" and festival_info.sensory_tip)
+        else ""
+    )
 
     # 1. Faixa "Agora no seu trajeto"
     _render_html(
         f"""
         <div class="qr-context-grid">
           <div class="qr-ctx-card">
-            <div class="qr-ctx-kicker">Clima agora</div>
+            <div class="qr-ctx-kicker">Clima agora • {html.escape(season_info.name)}</div>
             <div class="qr-ctx-main">{weather.condition_icon} {weather.temperature_c:.0f}°C • {html.escape(weather.condition_label)}</div>
             <div class="qr-ctx-sub">{html.escape(rain_note)}</div>
           </div>
@@ -1053,7 +1154,7 @@ if state:
           </div>
         </div>
         <div class="qr-corr-banner">
-          <strong>Como isso ajudou na escolha:</strong> {html.escape(traffic.correlation_summary)}
+          <strong>Como isso ajudou na escolha:</strong> {html.escape(traffic.correlation_summary)}{festival_note_html}
         </div>
         """
     )
@@ -1126,7 +1227,7 @@ if state:
             "Passo a passo tranquilo",
             f"Comparar caminhos ({len(evaluations)})",
             f"Pausas e apoio ({len(state['refuges'])})",
-            "Como o cálculo funciona",
+            "Como escolhemos seu caminho",
         ]
     )
 
@@ -1222,28 +1323,27 @@ if state:
     with tab_quantum:
         st.markdown(
             """
-            O QRota combina **dados abertos em tempo real** com **otimização quântica (QAOA)** em três etapas simples:
+            O QRota combina várias informações da cidade em tempo real, nos bastidores, para sugerir o caminho mais gentil para você:
 
-            1. **Mapa real (OpenStreetMap, Nominatim, OSRM e Overpass):** encontra caminhos reais a pé, praças/bibliotecas para pausa e pontos de atenção como semáforos e paradas de ônibus.
-            2. **Clima, sol, ar e trânsito agora (Open-Meteo + horário local):** cruza chuva, vento, índice UV, nuvens, qualidade do ar (AQI/PM2.5) e horário de pico para estimar som, movimento e claridade em cada rua.
-            3. **Escolha equilibrada (IBM Qiskit QAOA / QUBO):** compara todas as rotas juntas para escolher o trajeto mais confortável segundo o seu perfil.
+            1. **Mapa real da cidade:** encontramos trajetos reais a pé e identificamos praças, parques, bibliotecas e pontos mais movimentados.
+            2. **Clima, luz e ritmo das ruas agora:** cruzamos temperatura, chuva, sol forte, qualidade do ar, horário do dia e época do ano para prever onde está mais calmo.
+            3. **O seu momento:** usamos o que você marcou em **Como você está agora** e no seu perfil para priorizar silêncio, sombra, menos multidão ou agilidade.
             """
         )
-        engine_label = f"IBM Qiskit {QISKIT_VERSION}" if QISKIT_AVAILABLE else "Simulador quântico exato (NumPy)"
         st.caption(
-            f"Motor: {engine_label} • Backend: `{res.backend_used}` • Bitstring: `{res.best_bitstring}` • "
-            f"Gammas: `{res.optimal_gammas}` • Betas: `{res.optimal_betas}`"
+            "Tudo isso é calculado automaticamente em segundos nos bastidores, para que a tela fique leve e fácil de usar."
         )
-        with st.expander("Ver circuito OpenQASM 3.0"):
-            st.code(res.openqasm3, language="text")
-            st.download_button(
-                "Baixar circuito OpenQASM 3.0",
-                data=res.openqasm3,
-                file_name="qrota_circuit.qasm",
-                mime="text/plain",
-            )
 
-    # Mascote flutuante Lumi com dica contextual em tempo real
+    # Mascote flutuante Nuvem Viva (Nino) conectando perfil, emoção, clima, estação e festividade
     if show_mascot:
-        lumi_msg = build_mascot_message(chosen, weather, traffic, len(state["refuges"]))
-        _render_html(_floating_mascot_html(lumi_msg, palette, calm_still=focus_mode))
+        cloud_state = build_cloud_mascot_state(
+            profile_name=profile_name,
+            emotion_key=emotion_key,
+            weather=weather,
+            traffic=traffic,
+            chosen=chosen,
+            season=season_info,
+            festival=festival_info,
+            refuges_count=len(state["refuges"]),
+        )
+        _render_html(_floating_cloud_mascot_html(cloud_state, calm_still=focus_mode))

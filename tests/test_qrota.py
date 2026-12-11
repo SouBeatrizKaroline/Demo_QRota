@@ -1,7 +1,8 @@
-"""Testes unitarios do motor de roteamento quantico sensorial QRota e correlacao em tempo real."""
+"""Testes unitarios do motor de roteamento quantico sensorial QRota, tempo real e Nuvem Viva."""
 
 from __future__ import annotations
 
+from datetime import date
 import unittest
 
 from src.graph_qubo import SensoryWeights, get_urban_commute_routes
@@ -14,6 +15,12 @@ from src.realtime_context import (
     format_duration_pt,
     format_km_pt,
     infer_traffic_context,
+)
+from src.sensory_atmosphere import (
+    build_cloud_mascot_state,
+    detect_festival,
+    detect_southern_season,
+    render_cloud_mascot_svg,
 )
 
 
@@ -52,7 +59,6 @@ class TestQRota(unittest.TestCase):
         self.assertIn("Sol forte", traffic.light_label)
         self.assertIn("AQI 88", traffic.reason)
 
-        # Simula bug do OSRM demo server retornando 9 min (540s) para 6,37 km a pe
         calm_osrm = {
             "distance": 6370.0,
             "duration": 540.0,
@@ -97,6 +103,60 @@ class TestQRota(unittest.TestCase):
         self.assertTrue(len(explanation) > 20)
         mascot_msg = build_mascot_message(ev_calm, sunny_peak, traffic, len(refuges))
         self.assertIn("Lumi", mascot_msg)
+
+    def test_seasons_festivals_and_living_cloud_mascot(self) -> None:
+        self.assertEqual(detect_southern_season(date(2026, 1, 15)).key, "verao")
+        self.assertEqual(detect_southern_season(date(2026, 5, 10)).key, "outono")
+        self.assertEqual(detect_southern_season(date(2026, 7, 20)).key, "inverno")
+        self.assertEqual(detect_southern_season(date(2026, 12, 11)).key, "primavera")
+
+        self.assertEqual(detect_festival(date(2026, 12, 11)).key, "natal")
+        self.assertEqual(detect_festival(date(2026, 6, 24)).key, "sao_joao")
+        self.assertEqual(detect_festival(date(2026, 4, 2)).key, "abril_azul")
+
+        rainy = RealtimeWeather(
+            temperature_c=24.0,
+            feels_like_c=25.0,
+            humidity_pct=85,
+            precipitation_mm=2.5,
+            wind_kmh=18.0,
+            cloud_cover_pct=90,
+            uv_index=2.0,
+            is_day=True,
+            weather_code=63,
+            condition_label="Chuva moderada",
+            condition_icon="🌧️",
+            local_time_str="14:15",
+            local_hour=14,
+            weekday=3,
+            is_live=True,
+        )
+        traffic = infer_traffic_context(rainy, hotspot_count=4)
+        sample_osrm = {
+            "distance": 1500.0,
+            "duration": 1200.0,
+            "geometry": {"coordinates": [[-34.88, -8.05], [-34.89, -8.04]]},
+            "legs": [{"steps": [{"name": "Rua Calma", "distance": 1500.0}]}],
+        }
+        ev = evaluate_osrm_route(0, sample_osrm, [], [], rainy, traffic)
+
+        cloud_overload = build_cloud_mascot_state(
+            profile_name="Mais silêncio",
+            emotion_key="sobrecarga",
+            weather=rainy,
+            traffic=traffic,
+            chosen=ev,
+            season=detect_southern_season(date(2026, 6, 24)),
+            festival=detect_festival(date(2026, 6, 24)),
+            refuges_count=2,
+        )
+        self.assertEqual(cloud_overload.shape, "acolhimento")
+        self.assertEqual(cloud_overload.accessory, "fones")
+        self.assertEqual(cloud_overload.seasonal_detail, "bandeirinhas")
+        self.assertEqual(cloud_overload.expression, "respirando")
+        svg = render_cloud_mascot_svg(cloud_overload)
+        self.assertIn("<svg", svg)
+        self.assertIn("ninoCloudGrad", svg)
 
 
 if __name__ == "__main__":
