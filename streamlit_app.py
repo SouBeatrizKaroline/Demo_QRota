@@ -370,12 +370,14 @@ if not st.session_state.get("auth_entered", False):
     st.stop()
 
 # ---------------------------------------------------------------------------
-# Barra superior inspirada no protótipo de baixo estímulo (QRota + atalhos rápidos)
+# Barra superior enxuta e alinhada fiel à referência (QRota à esquerda + ações compactas à direita)
 # ---------------------------------------------------------------------------
-with st.container(border=True):
-    st.markdown('<span class="qr-topnav-anchor"></span>', unsafe_allow_html=True)
-    nav_brand, nav_map, nav_loc, nav_ceu, nav_pausa, nav_dark, nav_focus, nav_font, nav_menu = st.columns(
-        [1.85, 0.72, 0.76, 0.88, 1.02, 0.38, 0.38, 0.42, 0.75], gap="small"
+with st.container(key="qr_topbar"):
+    _cur_view = st.session_state["active_view"]
+    nav_brand, _, nav_loc, nav_ceu, nav_pausa, nav_dark, nav_focus, nav_font, nav_menu = st.columns(
+        [1.95, 1.35, 0.72, 0.80, 0.96, 0.34, 0.34, 0.40, 0.56],
+        gap="small",
+        vertical_alignment="center",
     )
     with nav_brand:
         _render_html(
@@ -389,26 +391,16 @@ with st.container(border=True):
             </div>
             """
         )
-    _cur_view = st.session_state["active_view"]
-    with nav_map:
-        if st.button(
-            "🗺️ Mapa",
-            type="primary" if _cur_view == "planejar" else "secondary",
-            use_container_width=True,
-            key="nav_planejar",
-        ):
-            st.session_state["active_view"] = "planejar"
-            st.session_state["walking_mode"] = False
-            st.session_state["return_to_walking"] = False
-            st.rerun()
     with nav_loc:
+        _loc_lbl = "🗺️ Mapa" if _cur_view != "planejar" else "📍 Locais"
+        _loc_target = "planejar" if _cur_view != "planejar" else "locais"
         if st.button(
-            "📍 Locais",
-            type="primary" if _cur_view == "locais" else "secondary",
+            _loc_lbl,
+            type="secondary",
             use_container_width=True,
             key="nav_locais",
         ):
-            st.session_state["active_view"] = "locais"
+            st.session_state["active_view"] = _loc_target
             st.session_state["walking_mode"] = False
             st.session_state["return_to_walking"] = False
             st.rerun()
@@ -467,9 +459,19 @@ with st.container(border=True):
             st.rerun()
     with nav_menu:
         _acc_slug = st.session_state.get("sky_slug", "")
-        _menu_lbl = f"@{_acc_slug[:7]}" if _acc_slug else "⚙️"
+        _menu_lbl = f"@{_acc_slug[:6]}" if _acc_slug else "⚙️"
         with st.popover(_menu_lbl, use_container_width=True):
             st.caption("Conta e informações")
+            if st.button(
+                "🗺️ Voltar ao Mapa",
+                type="secondary",
+                use_container_width=True,
+                key="nav_planejar",
+            ):
+                st.session_state["active_view"] = "planejar"
+                st.session_state["walking_mode"] = False
+                st.session_state["return_to_walking"] = False
+                st.rerun()
             if st.button(
                 "ℹ️ Como funciona",
                 type="primary" if _cur_view == "como" else "secondary",

@@ -1340,5 +1340,443 @@ def build_app_css(
         color: {palette["text"]};
         margin: 0.55rem 0 0.2rem 0;
       }}
+
+      /* ===== Mapa Full-Screen + Cartões Flutuantes (100% fiel à referência) ===== */
+      iframe[title="streamlit_components_v1.html"] {{
+        display: block !important;
+      }}
+      [data-testid="stMainBlockContainer"], section.main .block-container, .block-container {{
+        padding-top: 4.3rem !important;
+      }}
+
+      /* Topbar fixa, colada nas bordas e enxuta (56px) */
+      .st-key-qr_topbar {{
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        z-index: 1000 !important;
+        background: {palette["surface"]} !important;
+        border-bottom: 1px solid {palette["border"]} !important;
+        border-radius: 0 !important;
+        padding: 0.32rem 1.15rem !important;
+        margin: 0 !important;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08) !important;
+      }}
+      .st-key-qr_topbar .stButton > button {{
+        min-height: 2.05rem !important;
+        padding: 0.22rem 0.55rem !important;
+        font-size: 0.8rem !important;
+        font-weight: 600 !important;
+        border-radius: 10px !important;
+        border: 1px solid transparent !important;
+        background: transparent !important;
+        color: {palette["text"]} !important;
+        box-shadow: none !important;
+      }}
+      .st-key-qr_topbar .stButton > button:hover {{
+        background: {palette["surface_soft"]} !important;
+      }}
+      .st-key-qr_topbar .st-key-nav_pausa .stButton > button {{
+        border: 1.5px solid {palette["border"]} !important;
+        background: {palette["accent_soft"]} !important;
+        color: {palette["accent"]} !important;
+        border-radius: 999px !important;
+        font-weight: 700 !important;
+      }}
+      .st-key-qr_topbar .st-key-nav_pausa button[kind="primary"],
+      .st-key-qr_topbar .stButton > button[kind="primary"] {{
+        background: {palette["accent"]} !important;
+        color: {palette["on_accent"]} !important;
+        border-color: {palette["accent"]} !important;
+      }}
+      .st-key-qr_topbar [data-testid="stPopover"] > button {{
+        min-height: 2.05rem !important;
+        padding: 0.2rem 0.5rem !important;
+        border-radius: 10px !important;
+        border: 1px solid {palette["border"]} !important;
+        background: {palette["surface_soft"]} !important;
+      }}
+
+      /* Fundo: Mapa em tela cheia edge-to-edge */
+      .st-key-qr_map_bg {{
+        position: fixed !important;
+        top: 54px !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: calc(100vh - 54px) !important;
+        z-index: 1 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+      }}
+      .st-key-qr_map_bg iframe {{
+        width: 100vw !important;
+        height: calc(100vh - 54px) !important;
+        border: none !important;
+        border-radius: 0 !important;
+        display: block !important;
+      }}
+
+      /* Painel Flutuante Esquerdo: Planejar Caminho Tranquilo */
+      .st-key-qr_float_left {{
+        position: fixed !important;
+        top: 68px !important;
+        left: 16px !important;
+        width: min(372px, calc(100vw - 32px)) !important;
+        max-height: calc(100vh - 84px) !important;
+        overflow-y: auto !important;
+        z-index: 500 !important;
+        padding-bottom: 0.4rem !important;
+        scrollbar-width: thin;
+      }}
+      .st-key-card_planejar_box,
+      .st-key-card_route_drawer {{
+        background: {palette["surface"]} !important;
+        border: 1.5px solid {palette["border"]} !important;
+        border-radius: 20px !important;
+        padding: 0.85rem 0.95rem 0.9rem 0.95rem !important;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22) !important;
+      }}
+      .st-key-card_route_drawer {{
+        padding: 0.35rem 0.55rem !important;
+        margin-top: 0.45rem !important;
+        border-radius: 16px !important;
+      }}
+      .qr-plan-title {{
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: {palette["text"]};
+        line-height: 1.2;
+      }}
+      .qr-plan-ico {{
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: {palette["accent_soft"]};
+        color: {palette["accent"]};
+        font-size: 0.82rem;
+        flex-shrink: 0;
+      }}
+      .st-key-card_planejar_box .stButton > button {{
+        min-height: 2.05rem !important;
+        padding: 0.24rem 0.52rem !important;
+        font-size: 0.76rem !important;
+        border-radius: 999px !important;
+        white-space: nowrap !important;
+      }}
+      .st-key-card_planejar_box .st-key-plan_open_como .stButton > button {{
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: {palette["muted"]} !important;
+        font-size: 0.76rem !important;
+        font-weight: 600 !important;
+        padding: 0.1rem 0.2rem !important;
+        min-height: 1.8rem !important;
+        border-radius: 8px !important;
+      }}
+      .st-key-card_planejar_box .st-key-plan_open_como .stButton > button:hover {{
+        color: {palette["accent"]} !important;
+      }}
+      .st-key-card_planejar_box .st-key-btn_swap_main .stButton > button {{
+        min-height: 38px !important;
+        height: 38px !important;
+        padding: 0 !important;
+        border-radius: 12px !important;
+        border: 1.5px solid {palette["border"]} !important;
+        background: {palette["surface"]} !important;
+        color: {palette["accent"]} !important;
+      }}
+      .st-key-card_planejar_box .st-key-btn_find_route .stButton > button {{
+        min-height: 2.65rem !important;
+        border-radius: 14px !important;
+        font-size: 0.9rem !important;
+        font-weight: 700 !important;
+        background: {palette["accent"]} !important;
+        color: {palette["on_accent"]} !important;
+        border: none !important;
+        margin-top: 0.2rem !important;
+        box-shadow: 0 8px 18px rgba(15, 118, 110, 0.24) !important;
+      }}
+      /* Checkboxes alinhados à direita (como nos cards da referência) */
+      .st-key-card_planejar_box [data-testid="stCheckbox"] label,
+      .st-key-qr_layers_box [data-testid="stCheckbox"] label {{
+        width: 100% !important;
+        display: flex !important;
+        flex-direction: row-reverse !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        gap: 0.5rem !important;
+      }}
+
+      /* Painel Flutuante Direito: Camadas do Mapa + Botão Âmbar Reportar */
+      .st-key-qr_float_right {{
+        position: fixed !important;
+        top: 68px !important;
+        right: 16px !important;
+        width: 248px !important;
+        z-index: 500 !important;
+      }}
+      .st-key-qr_layers_box {{
+        background: {palette["surface"]} !important;
+        border: 1.5px solid {palette["border"]} !important;
+        border-radius: 18px !important;
+        padding: 0.7rem 0.85rem 0.5rem 0.85rem !important;
+        margin-bottom: 0.55rem !important;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2) !important;
+      }}
+      .st-key-qr_layers_box label {{
+        font-size: 0.8rem !important;
+      }}
+      .st-key-qr_float_right .st-key-btn_open_report_modal .stButton > button,
+      .st-key-btn_open_report_modal .stButton > button,
+      .st-key-btn_report_fs .stButton > button {{
+        background: {palette["warn"]} !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        border-radius: 999px !important;
+        min-height: 2.45rem !important;
+        padding: 0.35rem 0.9rem !important;
+        font-size: 0.84rem !important;
+        font-weight: 700 !important;
+        box-shadow: 0 8px 20px rgba(217, 119, 6, 0.36) !important;
+      }}
+      .st-key-btn_open_report_modal button:hover,
+      .st-key-btn_report_fs button:hover {{
+        filter: brightness(1.06);
+      }}
+
+
+      /* ===== Topbar refinamentos (separador vertical + pílula 1x) ===== */
+      .st-key-qr_topbar .st-key-nav_font .stButton > button {{
+        background: {palette["surface_soft"]} !important;
+        border: 1px solid {palette["border"]} !important;
+        border-radius: 999px !important;
+        font-weight: 700 !important;
+      }}
+
+      /* ===== Card Rotas Comparadas (fiel à referência) ===== */
+      .st-key-card_route_pill_collapsed {{
+        background: {palette["surface"]} !important;
+        border: 1.5px solid {palette["border"]} !important;
+        border-radius: 16px !important;
+        padding: 0.25rem 0.35rem !important;
+        margin-top: 0.45rem !important;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16) !important;
+      }}
+      .st-key-card_route_pill_collapsed .stButton > button {{
+        background: transparent !important;
+        border: none !important;
+        color: {palette["accent"]} !important;
+        font-weight: 700 !important;
+        font-size: 0.82rem !important;
+        min-height: 2.1rem !important;
+      }}
+      .st-key-card_route_drawer .st-key-btn_clear_cmp .stButton > button {{
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: {palette["muted"]} !important;
+        font-size: 0.78rem !important;
+        font-weight: 600 !important;
+        min-height: 1.8rem !important;
+        padding: 0.1rem 0.25rem !important;
+      }}
+      .qr-cmp-box {{
+        background: {palette["surface_soft"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 16px;
+        padding: 0.78rem 0.88rem;
+        margin: 0.45rem 0;
+      }}
+      .qr-cmp-box.qr-cmp-active {{
+        background: {palette["surface"]};
+        border: 2px solid {palette["accent"]};
+        box-shadow: 0 6px 18px rgba(15, 118, 110, 0.12);
+      }}
+      .qr-cmp-top {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        margin-bottom: 0.45rem;
+      }}
+      .qr-cmp-pill-calm {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        background: {palette["accent"]};
+        color: {palette["on_accent"]};
+        border-radius: 999px;
+        padding: 0.22rem 0.68rem;
+        font-size: 0.74rem;
+        font-weight: 700;
+      }}
+      .qr-cmp-pill-fast {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        background: {palette["border"]};
+        color: {palette["text"]};
+        border-radius: 999px;
+        padding: 0.22rem 0.68rem;
+        font-size: 0.74rem;
+        font-weight: 700;
+      }}
+      .qr-cmp-onmap {{
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: {palette["accent"]};
+      }}
+      .qr-cmp-meta {{
+        display: flex;
+        align-items: baseline;
+        gap: 0.55rem;
+        padding-bottom: 0.45rem;
+        margin-bottom: 0.45rem;
+        border-bottom: 1px solid {palette["border"]};
+      }}
+      .qr-cmp-time {{
+        font-size: 1.08rem;
+        font-weight: 800;
+        color: {palette["text"]};
+      }}
+      .qr-cmp-dist {{
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: {palette["muted"]};
+      }}
+      .qr-cmp-bars {{
+        display: flex;
+        flex-direction: column;
+        gap: 0.36rem;
+      }}
+      .qr-cmp-row {{
+        display: grid;
+        grid-template-columns: 1.35fr 1.25fr 2.4rem;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.74rem;
+      }}
+      .qr-cmp-lbl {{
+        color: {palette["muted"]};
+        font-weight: 500;
+      }}
+      .qr-cmp-track {{
+        width: 100%;
+        height: 7px;
+        border-radius: 999px;
+        background: {palette["border"]};
+        overflow: hidden;
+      }}
+      .qr-cmp-fill {{
+        height: 100%;
+        border-radius: 999px;
+      }}
+      .qr-cmp-val {{
+        text-align: right;
+        font-weight: 700;
+        color: {palette["text"]};
+      }}
+      .qr-cmp-desc {{
+        font-size: 0.76rem;
+        line-height: 1.42;
+        color: {palette["muted"]};
+      }}
+      .st-key-card_route_drawer .st-key-btn_toggle_map_route .stButton > button {{
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: {palette["accent"]} !important;
+        font-size: 0.78rem !important;
+        font-weight: 700 !important;
+        min-height: 2rem !important;
+        padding: 0.2rem 0.3rem !important;
+      }}
+
+      /* ===== Modal Reportar Condição Agora: pílulas coloridas por categoria ===== */
+      .st-key-modal_grp_crowd .stButton > button,
+      .st-key-modal_grp_noise .stButton > button,
+      .st-key-modal_grp_temp .stButton > button,
+      .st-key-modal_grp_light .stButton > button {{
+        border-radius: 14px !important;
+        min-height: 2.55rem !important;
+        font-size: 0.8rem !important;
+        font-weight: 700 !important;
+      }}
+      .st-key-modal_grp_crowd .stButton > button[kind="primary"] {{
+        background: #9333EA !important;
+        border-color: #9333EA !important;
+        color: #FFFFFF !important;
+      }}
+      .st-key-modal_grp_noise .stButton > button[kind="primary"] {{
+        background: #2563EB !important;
+        border-color: #2563EB !important;
+        color: #FFFFFF !important;
+      }}
+      .st-key-modal_grp_temp .stButton > button[kind="primary"] {{
+        background: #059669 !important;
+        border-color: #059669 !important;
+        color: #FFFFFF !important;
+      }}
+      .st-key-modal_grp_light .stButton > button[kind="primary"] {{
+        background: #D97706 !important;
+        border-color: #D97706 !important;
+        color: #FFFFFF !important;
+      }}
+      .st-key-modal_ck_cancel .stButton > button {{
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: {palette["muted"]} !important;
+      }}
+
+      /* Nino flutuante no canto inferior direito sobre o mapa */
+      .nino-dock {{
+        right: 18px !important;
+        bottom: 18px !important;
+        z-index: 600 !important;
+      }}
+
+      /* Fallback responsivo para celulares (<= 768px) */
+      @media (max-width: 768px) {{
+        .st-key-qr_topbar {{
+          position: relative !important;
+        }}
+        [data-testid="stMainBlockContainer"], section.main .block-container, .block-container {{
+          padding-top: 0.6rem !important;
+        }}
+        .st-key-qr_map_bg {{
+          position: relative !important;
+          top: auto !important;
+          width: 100% !important;
+          height: 52vh !important;
+          margin-bottom: 0.75rem !important;
+          border-radius: 16px !important;
+        }}
+        .st-key-qr_map_bg iframe {{
+          width: 100% !important;
+          height: 52vh !important;
+        }}
+        .st-key-qr_float_left,
+        .st-key-qr_float_right {{
+          position: relative !important;
+          top: auto !important;
+          left: auto !important;
+          right: auto !important;
+          width: 100% !important;
+          max-height: none !important;
+          margin-bottom: 0.75rem !important;
+        }}
+      }}
     </style>
     """
