@@ -15,6 +15,7 @@ def build_app_css(
     # Garante aliases compatíveis de paleta antes de renderizar componentes de comparação
     palette.setdefault("soft", palette.get("surface_soft", "#E6F0EE"))
     palette.setdefault("card", palette.get("surface", "#FFFFFF"))
+    palette.setdefault("on_accent", "#0B1F1E" if palette.get("is_dark") else "#FFFFFF")
     return f"""
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap');
@@ -238,7 +239,7 @@ def build_app_css(
       }}
       .stButton > button[kind="primary"] {{
         background: {palette["accent"]} !important;
-        color: #FFFFFF !important;
+        color: {palette["on_accent"]} !important;
         border: none !important;
         box-shadow: 0 6px 18px rgba(26, 94, 78, 0.22);
       }}
@@ -701,7 +702,7 @@ def build_app_css(
       .nino-act-btn.primary {{
         background: {palette["accent"]};
         border-color: {palette["accent"]};
-        color: #FFFFFF !important;
+        color: {palette["on_accent"]} !important;
       }}
       .nino-trigger-icon {{
         display: flex;
@@ -753,7 +754,7 @@ def build_app_css(
       /* Cartões de seleção de rota (Verde Floresta ativo + Névoa Sálvia alternativa) */
       .qr-route-card-active {{
         background: {palette["accent"]};
-        color: #FFFFFF;
+        color: {palette["on_accent"]};
         border: 2px solid {palette["accent"]};
         border-radius: 18px;
         padding: 0.95rem 1.05rem;
@@ -1068,7 +1069,7 @@ def build_app_css(
       }}
       div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) .stButton > button[kind="primary"] {{
         background: {palette["accent"]} !important;
-        color: #FFFFFF !important;
+        color: {palette["on_accent"]} !important;
         font-weight: 600 !important;
         box-shadow: 0 3px 10px rgba(26, 94, 78, 0.16) !important;
       }}
@@ -1113,10 +1114,11 @@ def build_app_css(
           flex: 1 0 100% !important;
           margin-bottom: 0.25rem !important;
         }}
-        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) .stButton > button {{
-          font-size: 0.75rem !important;
-          padding: 0.24rem 0.5rem !important;
-          min-height: 1.95rem !important;
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) .stButton > button,
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-topnav-anchor) [data-testid="stPopover"] > button {{
+          font-size: 0.78rem !important;
+          padding: 0.35rem 0.62rem !important;
+          min-height: 2.6rem !important;
         }}
 
         /* Cartão de planejamento: inputs em cima, botões de transporte e filtros em grade limpa 3x2 */
@@ -1145,10 +1147,11 @@ def build_app_css(
         div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) div[style*="height:1.62rem"] {{
           display: none !important;
         }}
-        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) .stButton > button {{
-          font-size: 0.76rem !important;
-          padding: 0.26rem 0.45rem !important;
-          min-height: 2rem !important;
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) .stButton > button,
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-plan-card-anchor) [data-testid="stPopover"] > button {{
+          font-size: 0.8rem !important;
+          padding: 0.36rem 0.6rem !important;
+          min-height: 2.65rem !important;
         }}
 
         /* Faixa de pílulas de contexto em 1 linha rolável sem poluir o topo do mapa */
@@ -1184,5 +1187,80 @@ def build_app_css(
         }}
       }}
 
+      /* Popovers compactos (barra superior e filtros do mapa) */
+      div[data-testid="stPopover"] > button {{
+        border-radius: 999px !important;
+        font-family: "Lexend", sans-serif !important;
+        font-weight: 600 !important;
+        font-size: 0.82rem !important;
+        min-height: 2.25rem !important;
+        padding: 0.3rem 0.8rem !important;
+        border: 1.5px solid {palette["border"]} !important;
+        background-color: {palette["surface_soft"]} !important;
+        color: {palette["text"]} !important;
+      }}
+      div[data-testid="stPopover"] > button:hover {{
+        border-color: {palette["accent"]} !important;
+        background-color: {palette["accent_soft"]} !important;
+      }}
+      .qr-active-summary {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.8rem;
+        color: {palette["muted"]};
+        padding: 0.35rem 0.1rem;
+      }}
+      .qr-summary-chip {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.22rem 0.62rem;
+        border-radius: 999px;
+        background: {palette["accent_soft"]};
+        color: {palette["accent"]};
+        font-weight: 700;
+        font-size: 0.76rem;
+      }}
+
+      /* Cartões de sugestões pré-mapeadas e check-ins ao vivo */
+      .qr-suggestion-card {{
+        background: {palette["surface"]};
+        border: 1.5px dashed {palette["border"]};
+        border-left: 5px solid {palette["accent"]};
+        border-radius: 18px;
+        padding: 0.92rem 1.05rem;
+        margin-bottom: 0.6rem;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      .qr-suggestion-card.overload {{
+        border-left-color: {palette["warn"]};
+      }}
+      .qr-live-badge {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 0.45rem;
+        padding: 0.24rem 0.68rem;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        background: {palette["accent_soft"]};
+        color: {palette["accent"]};
+      }}
+      .qr-live-badge.warn {{
+        background: {palette["warn_soft"]};
+        color: {palette["warn"]};
+      }}
+      .qr-checkin-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-left: 5px solid {palette["accent"]};
+        border-radius: 20px;
+        padding: 0.95rem 1.1rem;
+        margin: 0.7rem 0;
+        box-shadow: {palette["shadow_sm"]};
+      }}
     </style>
     """

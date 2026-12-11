@@ -26,6 +26,9 @@ def _interactive_sky_canvas_html(
     accent = palette["accent"]
     text = palette["text"]
     muted = palette["muted"]
+    pill_bg = "rgba(24, 36, 43, 0.88)" if palette["is_dark"] else "rgba(255, 255, 255, 0.90)"
+    pill_fg = palette["text"] if palette["is_dark"] else "#1E2B25"
+    footer_bg = "rgba(24, 36, 43, 0.84)" if palette["is_dark"] else "rgba(255, 255, 255, 0.82)"
     still_js = "true" if calm_still else "false"
     return f"""
     <!DOCTYPE html>
@@ -63,9 +66,9 @@ def _interactive_sky_canvas_html(
           pointer-events: none;
         }}
         .sky-pill {{
-          background: rgba(255,255,255,0.88);
-          color: #1E2B25;
-          border: 1px solid rgba(26,94,78,0.18);
+          background: {pill_bg};
+          color: {pill_fg};
+          border: 1px solid {palette["border"]};
           border-radius: 999px;
           padding: 5px 12px;
           font-size: 12.5px;
@@ -147,8 +150,8 @@ def _interactive_sky_canvas_html(
           text-align: center;
           font-size: 12.5px;
           font-weight: 600;
-          color: {muted};
-          background: rgba(255,255,255,0.72);
+          color: {pill_fg};
+          background: {footer_bg};
           border-radius: 999px;
           padding: 5px 12px;
           backdrop-filter: blur(4px);
@@ -244,6 +247,7 @@ def _interactive_pause_studio_html(
     """Estúdio interativo de respiração guiada com o Nino (tempo real, ritmos, toque e som opcional)."""
     nino_svg = render_cloud_mascot_svg(cloud, size=146, show_aura=False, animated=False)
     accent = palette["accent"]
+    on_accent = palette.get("on_accent", "#0B1F1E" if palette.get("is_dark") else "#FFFFFF")
     euc = palette.get("eucalyptus", palette["accent_2"])
     surface = palette["surface"]
     surface_soft = palette["surface_soft"]
@@ -311,7 +315,7 @@ def _interactive_pause_studio_html(
         }}
         .rhythm-btn.active {{
           background: {accent};
-          color: #FFFFFF;
+          color: {on_accent};
           border-color: {accent};
         }}
         .stage {{
