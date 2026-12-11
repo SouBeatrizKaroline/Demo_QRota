@@ -2,8 +2,11 @@ package com.qrota.app;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.webkit.GeolocationPermissions;
@@ -32,7 +35,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#FAF8F5"));
+        webView.setBackgroundColor(Color.parseColor("#F8FAF9"));
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();
@@ -43,9 +46,35 @@ public class MainActivity extends AppCompatActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request == null || request.getUrl() == null) {
+                    return false;
+                }
+                Uri uri = request.getUrl();
+                String url = uri.toString();
+                String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+                // Abre Google Maps, links geo:, tel: e mailto: diretamente nos apps nativos
+                if (url.startsWith("geo:")
+                        || url.startsWith("tel:")
+                        || url.startsWith("mailto:")
+                        || host.contains("maps.google.")
+                        || (host.contains("google.com") && url.contains("/maps"))) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                        return true;
+                    } catch (ActivityNotFoundException ignored) {
+                        return false;
+                    }
+                }
+                return false;
+            }
+
             @Override
             public void onReceivedError(
                     WebView view, WebResourceRequest request, WebResourceError error
@@ -54,15 +83,15 @@ public class MainActivity extends AppCompatActivity {
                     String offlineHtml =
                         "<!DOCTYPE html><html lang='pt-BR'><head><meta charset='utf-8'>" +
                         "<meta name='viewport' content='width=device-width,initial-scale=1'>" +
-                        "<style>body{margin:0;padding:32px;background:#FAF8F5;color:#1E2B25;" +
+                        "<style>body{margin:0;padding:32px;background:#F8FAF9;color:#132623;" +
                         "font-family:sans-serif;text-align:center;display:flex;flex-direction:column;" +
                         "justify-content:center;min-height:85vh;}" +
-                        ".card{background:#fff;border:1.5px solid #DCE6DD;border-radius:22px;padding:24px;}" +
-                        "h1{color:#1A5E4E;font-size:22px;margin:0 0 10px;}p{color:#53655C;line-height:1.5;}" +
-                        "button{margin-top:16px;background:#1A5E4E;color:#fff;border:none;border-radius:14px;" +
+                        ".card{background:#fff;border:1.5px solid #D4E4DF;border-radius:22px;padding:24px;}" +
+                        "h1{color:#0F766E;font-size:22px;margin:0 0 10px;}p{color:#4B635E;line-height:1.5;}" +
+                        "button{margin-top:16px;background:#0F766E;color:#fff;border:none;border-radius:14px;" +
                         "padding:12px 22px;font-size:15px;font-weight:700;}</style></head><body>" +
-                        "<div class='card'><h1>QRota • Sem conexão agora</h1>" +
-                        "<p>Verifique sua internet e toque abaixo para abrir seus caminhos calmos.</p>" +
+                        "<div class='card'><h1>QRota v2.0 • Sem conexão agora</h1>" +
+                        "<p>Verifique sua internet e toque abaixo para abrir o mapa em tela cheia e seus caminhos calmos.</p>" +
                         "<button onclick='window.location.href=\"" + BuildConfig.QROTA_URL + "\"'>Tentar novamente</button>" +
                         "</div></body></html>";
                     view.loadDataWithBaseURL(null, offlineHtml, "text/html", "UTF-8", null);
@@ -95,6 +124,22 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.loadUrl(BuildConfig.QROTA_URL);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) {
+            webView.onPause();
+        }
+        super.onPause();
     }
 
     @Override

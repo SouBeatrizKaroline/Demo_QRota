@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="qrota_bg">#FAF8F5</color>
-    <color name="qrota_sage">#DCE6DD</color>
-    <color name="qrota_forest">#1A5E4E</color>
-    <color name="qrota_charcoal">#1E2B25</color>
+    <color name="qrota_bg">#F8FAF9</color>
+    <color name="qrota_sage">#D4E4DF</color>
+    <color name="qrota_forest">#0F766E</color>
+    <color name="qrota_amber">#D97706</color>
+    <color name="qrota_charcoal">#132623</color>
 </resources>

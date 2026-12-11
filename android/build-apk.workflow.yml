@@ -50,22 +50,28 @@ jobs:
       - name: Upload QRota-mobile.apk Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: QRota-mobile-apk
+          name: QRota-mobile-apk-v2
           path: QRota-mobile.apk
           retention-days: 90
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0-mobile
-          name: QRota Mobile (Android APK)
+          tag_name: v2.0-mobile
+          name: QRota Mobile v2.0 (Android APK)
           body: |
-            Aplicativo Android oficial do **QRota — Ecossistema de Navegação Sensorial**.
+            Aplicativo Android oficial do **QRota v2.0 — Ecossistema de Navegação Sensorial**.
+
+            ### Novidades da versão 2.0
+            - Mapa em tela cheia com painéis flutuantes (*Planejar Caminho Tranquilo*, *Rotas Comparadas* e *Camadas do Mapa*).
+            - Relato sensorial em tempo real com 1 toque (*Reportar Condição Agora*) e tags sensoriais nos popups do mapa.
+            - Motor híbrido **IA / Machine Learning Sensorial + IBM Qiskit QAOA** com APIs abertas gratuitas sem chave.
+            - Abertura nativa do Google Maps diretamente pelo app e permissão nativa de GPS.
 
             ### Como instalar no celular Android
             1. Baixe o arquivo `QRota-mobile.apk` abaixo.
             2. Toque no arquivo baixado e permita a instalação de fontes desconhecidas se o Android solicitar.
-            3. Abra o **QRota** na tela inicial do celular (com ícone oficial e permissão nativa de GPS).
+            3. Abra o **QRota** na tela inicial do celular.
           files: QRota-mobile.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
