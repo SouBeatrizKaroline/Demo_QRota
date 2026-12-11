@@ -248,5 +248,72 @@ class TestQRota(unittest.TestCase):
         self.assertIn("color: #0B1F1E !important;", css)
 
 
+
+    def test_keyless_map_tiles_no_carto(self) -> None:
+        from pathlib import Path
+        content = Path("src/app_helpers.py").read_text(encoding="utf-8")
+        self.assertNotIn("cartocdn.com", content)
+        self.assertIn("arcgisonline.com", content)
+        self.assertIn("tile.openstreetmap.org", content)
+
+    def test_sensory_ml_and_open_apis(self) -> None:
+        from types import SimpleNamespace
+        from src.graph_qubo import CandidateRoute, UrbanSegment
+        from src.open_apis_br import HolidayContext, parse_brazil_cep
+        from src.sensory_ml import (
+            SensoryMLPredictor,
+            adapt_user_weights,
+            build_ai_route_insight,
+            cluster_sensory_zones,
+        )
+
+        self.assertEqual(parse_brazil_cep("50030-230"), "50030230")
+        self.assertIsNone(parse_brazil_cep("Parque da Jaqueira"))
+
+        seg_calm = UrbanSegment("S1", "A", "B", 800, 48.0, 0.20, 0.25, True)
+        seg_loud = UrbanSegment("S2", "A", "B", 800, 82.0, 0.85, 0.78, False)
+        ev_calm = SimpleNamespace(
+            candidate=CandidateRoute("R1", "Calma", [seg_calm]),
+            major_road_pct=15,
+            nearby_refuges=4,
+            nearby_hotspots=1,
+            personal_overloads=(),
+            personal_helps=("Parque",),
+        )
+        ev_loud = SimpleNamespace(
+            candidate=CandidateRoute("R2", "Agitada", [seg_loud]),
+            major_road_pct=85,
+            nearby_refuges=0,
+            nearby_hotspots=9,
+            personal_overloads=("Terminal",),
+            personal_helps=(),
+        )
+
+        ml = SensoryMLPredictor()
+        used = ml.adapt_online(
+            marked_places=[{"kind": "sobrecarga", "reasons": ["Barulho alto", "Multidão"]}],
+            live_checkins={"p1": {"status_tone": "calmo"}},
+        )
+        self.assertEqual(used, 2)
+        pred_calm = ml.predict_route(ev_calm, holiday_ctx=HolidayContext(False, "", "", 0.0))
+        pred_loud = ml.predict_route(ev_loud, holiday_ctx=HolidayContext(False, "", "", 0.0))
+        self.assertGreater(pred_calm.predicted_comfort, pred_loud.predicted_comfort)
+        self.assertLess(pred_calm.overload_risk_pct, pred_loud.overload_risk_pct)
+
+        zones = cluster_sensory_zones(
+            refuges=[{"lat": -8.03, "lon": -34.90}, {"lat": -8.031, "lon": -34.901}],
+            hotspots=[{"lat": -8.06, "lon": -34.87}, {"lat": -8.061, "lon": -34.872}],
+        )
+        self.assertGreaterEqual(len(zones), 2)
+
+        bonuses, hint = adapt_user_weights([{"kind": "sobrecarga", "reasons": ["Barulho alto"]}])
+        self.assertEqual(bonuses["noise"], 1)
+        self.assertIn("ruído", hint)
+
+        insight = build_ai_route_insight(ev_calm, pred_calm, adapted_hint=hint, zones=zones)
+        self.assertTrue(insight.headline)
+        self.assertIn("bolsão", insight.zones_summary)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -23,6 +23,23 @@ from src.graph_qubo import CandidateRoute, SensoryWeights, UrbanSegment
 from src.qaoa_router import optimize_calm_route
 import src.realtime_context as _rc
 import src.sensory_atmosphere as _sa
+from src.open_apis_br import (
+    HolidayContext,
+    fetch_brazil_holiday_context,
+    fetch_ibge_state_summary,
+    geocode_brazil_cep,
+    geocode_open_meteo,
+    parse_brazil_cep,
+)
+from src.sensory_ml import (
+    AIRouteInsight,
+    MLRoutePrediction,
+    SensoryMLPredictor,
+    SensoryZoneCluster,
+    adapt_user_weights,
+    build_ai_route_insight,
+    cluster_sensory_zones,
+)
 from src.city_presets import (
     CHECKIN_CROWD_OPTIONS,
     CHECKIN_LIGHT_OPTIONS,
@@ -248,7 +265,9 @@ THEMES = {
         "good_soft": "#E4F0EA",
         "shadow": "0 8px 24px rgba(30, 43, 37, 0.05)",
         "shadow_sm": "0 2px 10px rgba(30, 43, 37, 0.03)",
-        "map_tiles": "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+        "map_tiles": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        "map_ref_tiles": "",
+        "map_attribution": "&copy; Esri &copy; OpenStreetMap",
         "map_filter": "saturate(0.84) brightness(1.01) contrast(0.97)",
         "route_main": "#1A5E4E",
         "route_alt": "#D98C40",
@@ -273,8 +292,10 @@ THEMES = {
         "good_soft": "#E7F3EF",
         "shadow": "0 12px 32px rgba(35, 37, 56, 0.06)",
         "shadow_sm": "0 4px 14px rgba(35, 37, 56, 0.04)",
-        "map_tiles": "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-        "map_filter": "saturate(0.9) contrast(0.96)",
+        "map_tiles": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        "map_ref_tiles": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+        "map_attribution": "&copy; Esri &copy; OpenStreetMap",
+        "map_filter": "saturate(0.94) contrast(0.98)",
         "route_main": "#5A6B94",
         "route_alt": "#C18367",
         "is_dark": False,
@@ -298,7 +319,9 @@ THEMES = {
         "good_soft": "#163526",
         "shadow": "0 14px 36px rgba(0, 0, 0, 0.32)",
         "shadow_sm": "0 4px 14px rgba(0, 0, 0, 0.22)",
-        "map_tiles": "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        "map_tiles": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        "map_ref_tiles": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+        "map_attribution": "&copy; Esri &copy; OpenStreetMap",
         "map_filter": "none",
         "route_main": "#4FD1C5",
         "route_alt": "#E5A54B",
@@ -323,8 +346,10 @@ THEMES = {
         "good_soft": "#DCFCE7",
         "shadow": "none",
         "shadow_sm": "none",
-        "map_tiles": "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-        "map_filter": "contrast(1.18) saturate(0.9)",
+        "map_tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "map_ref_tiles": "",
+        "map_attribution": "&copy; OpenStreetMap",
+        "map_filter": "contrast(1.14) saturate(0.88)",
         "route_main": "#0B5D56",
         "route_alt": "#B45309",
         "is_dark": False,
@@ -403,6 +428,13 @@ def geocode_address(query: str) -> Tuple[float, float, str]:
         lat, lon = coords
         return lat, lon, reverse_geocode_coords(lat, lon)
 
+    # 0. BrasilAPI CEP v2 (API nacional aberta e gratuita para CEPs brasileiros)
+    cep_direct, cep_addr = geocode_brazil_cep(query)
+    if cep_direct is not None:
+        return cep_direct
+    if cep_addr:
+        query = cep_addr
+
     last_err: Optional[Exception] = None
 
     # 1. Photon (Komoot / OpenStreetMap) - mais resiliente em IPs compartilhados de nuvem
@@ -428,6 +460,11 @@ def geocode_address(query: str) -> Tuple[float, float, str]:
             return float(item["lat"]), float(item["lon"]), str(item.get("display_name", query))
     except Exception as exc:
         last_err = exc
+
+    # 2.5. Open-Meteo Geocoding API (fallback internacional sem chave)
+    om_res = geocode_open_meteo(query)
+    if om_res is not None:
+        return om_res
 
     # 3. Fallback local apenas para os trajetos de exemplo ja verificados
     nkey = _norm_place_key(query)
@@ -560,6 +597,13 @@ def cached_realtime_weather(lat_r: float, lon_r: float) -> RealtimeWeather:
     return fetch_realtime_weather(lat_r, lon_r)
 
 
+@st.cache_data(ttl=3600)
+def cached_holiday_context() -> HolidayContext:
+    return fetch_brazil_holiday_context()
+
+
+
+
 __all__ = [
     "Any",
     "CAA_QUICK_CARDS",
@@ -653,4 +697,18 @@ __all__ = [
     "st",
     "traffic_label_pt",
     "urllib",
+    "HolidayContext",
+    "fetch_brazil_holiday_context",
+    "fetch_ibge_state_summary",
+    "geocode_brazil_cep",
+    "geocode_open_meteo",
+    "parse_brazil_cep",
+    "cached_holiday_context",
+    "AIRouteInsight",
+    "MLRoutePrediction",
+    "SensoryMLPredictor",
+    "SensoryZoneCluster",
+    "adapt_user_weights",
+    "build_ai_route_insight",
+    "cluster_sensory_zones",
 ]
