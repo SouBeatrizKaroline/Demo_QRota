@@ -28,60 +28,80 @@ def render_pausa_view(ctx: Dict[str, Any]) -> None:
         festival=festival_info,
         refuges_count=len(state["refuges"]),
     )
-    _nearest_refuge = state["refuges"][0]["name"] if state["refuges"] else "praças e áreas calmas do trajeto"
+    _nearest_refuge_obj = state["refuges"][0] if state["refuges"] else None
+    _nearest_refuge = _nearest_refuge_obj["name"] if _nearest_refuge_obj else "zona calma mais próxima"
 
-    p_left, p_right = st.columns([1.35, 1.0], gap="large")
-    with p_left:
-        components.html(
-            _interactive_pause_studio_html(_pause_cloud, palette, calm_still=focus_mode),
-            height=515,
-        )
-
-    with p_right:
-        _render_html(
-            f"""
-            <div class="qr-hero-card">
-              <div class="qr-ctx-kicker">Apoio imediato</div>
-              <div style="font-size:1.15rem; font-weight:800; color:{palette['text']}; margin-bottom:0.35rem;">🌿 Refúgio próximo no caminho</div>
-              <div style="font-size:0.9rem; color:{palette['muted']}; line-height:1.48;">
-                <strong>{html.escape(_nearest_refuge)}</strong> • Se quiser sentar um pouco ou reduzir o barulho ao redor, veja os locais calmos no mapa.
-              </div>
-            </div>
-            """
-        )
-        if st.button("💧 Registrar pausa calma (+15 gotinhas)", type="primary", use_container_width=True, key="pause_log_btn"):
-            st.session_state["pauses_logged"] += 1
-            _persist_active_sky()
-            st.toast("Pausa calma registrada com o Nino! +15 Gotinhas de Calma 🌿")
-            st.rerun()
-
-        if st.button("🌿 Abrir mapa de locais calmos", use_container_width=True, key="pause_go_refuge"):
-            st.session_state["active_view"] = "locais"
-            st.session_state["walking_mode"] = False
-            st.session_state["return_to_walking"] = False
-            st.rerun()
-
-        back_lbl = "↩ Voltar para a caminhada" if st.session_state.get("return_to_walking") else "↩ Voltar ao trajeto"
+    # Topo sereno centralizado (inspirado no Espaço de Baixíssimo Estímulo)
+    _, top_l, top_r, _ = st.columns([0.9, 1.1, 1.3, 0.9], gap="small")
+    with top_l:
+        back_lbl = "← Voltar para a caminhada" if st.session_state.get("return_to_walking") else "← Voltar ao mapa"
         if st.button(back_lbl, use_container_width=True, key="pause_back_route"):
             st.session_state["active_view"] = "planejar"
             st.session_state["walking_mode"] = bool(st.session_state.get("return_to_walking", False))
             st.session_state["return_to_walking"] = False
             st.rerun()
-
+    with top_r:
         _render_html(
-            f"""
-            <div class="qr-caa-card" style="margin-top:0.8rem;">
-              <div class="qr-ctx-kicker">Cartão rápido sem precisar falar</div>
-              <div style="font-weight:700; font-size:0.98rem; color:{palette['text']};">{html.escape(CAA_QUICK_CARDS[0][0])}</div>
-              <div style="font-size:0.86rem; color:{palette['muted']}; margin-top:0.2rem;">{html.escape(CAA_QUICK_CARDS[0][1])}</div>
-            </div>
-            """
+            '<div style="display:flex; justify-content:flex-end; align-items:center; height:100%; padding-top:0.2rem;">'
+            '<span class="qr-pause-pill">✨ Espaço de Baixíssimo Estímulo</span>'
+            '</div>'
         )
-        if st.button("Ampliar cartão CAA na tela", use_container_width=True, key="pause_open_caa"):
-            st.session_state["active_caa_idx"] = 0
-            st.session_state["active_view"] = "locais"
-            st.session_state["walking_mode"] = False
-            st.rerun()
+
+    # Estúdio centralizado de respiração
+    _, center_col, _ = st.columns([0.55, 2.2, 0.55], gap="medium")
+    with center_col:
+        components.html(
+            _interactive_pause_studio_html(_pause_cloud, palette, calm_still=focus_mode),
+            height=485,
+        )
+
+        # CTA principal suave: levar diretamente para a zona calma mais próxima
+        if st.button(
+            f"✨ Levar para a zona calma mais próxima ({_nearest_refuge})",
+            type="primary",
+            use_container_width=True,
+            key="pause_go_nearest_calm",
+        ):
+            if _nearest_refuge_obj:
+                st.session_state["pending_dest"] = f"{_nearest_refuge_obj['lat']:.5f}, {_nearest_refuge_obj['lon']:.5f}"
+                st.session_state["last_preset"] = "Personalizado"
+                st.session_state["active_view"] = "planejar"
+                st.session_state["walking_mode"] = False
+                st.toast(f"Traçando caminho calmo até {_nearest_refuge} 🌿")
+                st.rerun()
+            else:
+                st.session_state["active_view"] = "locais"
+                st.session_state["walking_mode"] = False
+                st.rerun()
+
+        p_a1, p_a2 = st.columns(2, gap="small")
+        with p_a1:
+            if st.button("💧 Registrar pausa calma (+15 gotinhas)", use_container_width=True, key="pause_log_btn"):
+                st.session_state["pauses_logged"] += 1
+                _persist_active_sky()
+                st.toast("Pausa calma registrada com o Nino! +15 Gotinhas de Calma 🌿")
+                st.rerun()
+        with p_a2:
+            if st.button("🌿 Ver todas as zonas calmas", use_container_width=True, key="pause_go_refuge"):
+                st.session_state["active_view"] = "locais"
+                st.session_state["walking_mode"] = False
+                st.session_state["return_to_walking"] = False
+                st.rerun()
+
+        with st.expander("🗣️ Cartão rápido sem precisar falar (CAA)", expanded=False):
+            _render_html(
+                f"""
+                <div class="qr-caa-card" style="margin-top:0.2rem;">
+                  <div style="font-weight:700; font-size:0.98rem; color:{palette['text']};">{html.escape(CAA_QUICK_CARDS[0][0])}</div>
+                  <div style="font-size:0.86rem; color:{palette['muted']}; margin-top:0.2rem;">{html.escape(CAA_QUICK_CARDS[0][1])}</div>
+                </div>
+                """
+            )
+            if st.button("Ampliar cartão CAA na tela", use_container_width=True, key="pause_open_caa"):
+                st.session_state["active_caa_idx"] = 0
+                st.session_state["active_view"] = "locais"
+                st.session_state["walking_mode"] = False
+                st.rerun()
 
 
 def render_ritmo_view(ctx: Dict[str, Any]) -> None:
@@ -265,7 +285,10 @@ def render_ritmo_view(ctx: Dict[str, Any]) -> None:
         )
 
 
+
+
 def render_como_view(ctx: Dict[str, Any]) -> None:
+
     st.markdown("### 🌿 Como o QRota encontra caminhos mais tranquilos")
     _render_html(
         """
