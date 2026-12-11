@@ -185,5 +185,68 @@ class TestQRota(unittest.TestCase):
         self.assertEqual(journey.unlocked_count, 5)
         self.assertEqual(journey.level_name, "Nuvem Serena")
 
+
+    def test_city_presets_and_live_sensory_checkins_ttl(self):
+        import tempfile
+        from datetime import datetime, timedelta, timezone
+        from pathlib import Path
+        from src.city_presets import (
+            detect_nearest_city,
+            get_city_suggestions,
+            record_sensory_checkin,
+            summarize_place_checkins,
+        )
+        from src.app_styles import build_app_css
+
+        self.assertEqual(detect_nearest_city((-8.04, -34.90)), "Recife")
+        rec_sugg = get_city_suggestions(city_filter="Recife")
+        self.assertTrue(any(s["kind"] == "ajuda" for s in rec_sugg))
+        self.assertTrue(any(s["kind"] == "sobrecarga" for s in rec_sugg))
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            store = Path(tmpdir) / "checkins.json"
+            now = datetime(2026, 12, 11, 18, 0, tzinfo=timezone.utc)
+            # Relato antigo (> 3h) deve expirar
+            record_sensory_checkin(
+                place_id="rec-jaqueira",
+                place_name="Parque da Jaqueira",
+                crowd="cheio",
+                noise="barulhento",
+                temp="quente",
+                storage_path=store,
+                now=now - timedelta(hours=5),
+            )
+            self.assertIsNone(summarize_place_checkins("rec-jaqueira", storage_path=store, now=now))
+
+            # Relato recente (15 min atrás) deve aparecer ativo
+            record_sensory_checkin(
+                place_id="rec-jaqueira",
+                place_name="Parque da Jaqueira",
+                crowd="tranquilo",
+                noise="silencioso",
+                temp="agradavel",
+                light="suave",
+                storage_path=store,
+                now=now - timedelta(minutes=15),
+            )
+            summary = summarize_place_checkins("rec-jaqueira", storage_path=store, now=now)
+            self.assertIsNotNone(summary)
+            self.assertEqual(summary["status_tone"], "calmo")
+            self.assertIn("há 15 min", summary["freshness"])
+            self.assertGreater(summary["comfort_delta"], 0)
+
+        # Verifica token on_accent no modo escuro para garantir contraste acessível
+        dark_palette = {
+            "bg": "#0F171C", "bg_grad": "none", "sidebar_bg": "#141F25",
+            "surface": "#18242B", "surface_soft": "#203039", "border": "#2B3F4A",
+            "text": "#ECF3F2", "muted": "#9BB1B7", "accent": "#4FD1C5",
+            "accent_2": "#38B2AC", "accent_soft": "#163536", "warn": "#E5A54B",
+            "warn_soft": "#322717", "good": "#5CD696", "good_soft": "#163526",
+            "shadow": "none", "shadow_sm": "none", "is_dark": True, "on_accent": "#0B1F1E",
+        }
+        css = build_app_css(dark_palette, "16px", "16px", False, "none")
+        self.assertIn("color: #0B1F1E !important;", css)
+
+
 if __name__ == "__main__":
     unittest.main()
