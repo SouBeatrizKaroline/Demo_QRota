@@ -12,6 +12,9 @@ def build_app_css(
     focus_mode: bool,
     breath_anim: str,
 ) -> str:
+    # Garante aliases compatíveis de paleta antes de renderizar componentes de comparação
+    palette.setdefault("soft", palette.get("surface_soft", "#E6F0EE"))
+    palette.setdefault("card", palette.get("surface", "#FFFFFF"))
     return f"""
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap');
@@ -774,7 +777,7 @@ def build_app_css(
         padding: 0.9rem 1.05rem;
         margin-bottom: 0.65rem;
       }}
-      /* Tela dedicada Modo Pausa — Respire com o Nino (Screen 3) */
+      /* Tela dedicada Modo Pausa - Respire com o Nino (Screen 3) */
       .qr-pause-stage {{
         max-width: 560px;
         margin: 1rem auto 1.2rem auto;
