@@ -33,6 +33,9 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
     state = ctx["state"]
     traffic = ctx["traffic"]
     weather = ctx["weather"]
+    holiday_ctx = ctx.get("holiday_ctx")
+    ml_prediction = ctx.get("ml_prediction")
+    ai_insight = ctx.get("ai_insight")
     if st.session_state["walking_mode"]:
         # --- TELA 3 DO PWA: MODO CAMINHADA GUIADA ---
         steps = list(chosen.timeline)
@@ -223,7 +226,7 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
             with rb1:
                 orig_val = st.text_input(
                     "De onde você sai:",
-                    placeholder="Ex.: Minha rua, bairro ou ponto de referência",
+                    placeholder="Ex.: Rua, bairro, ponto de referência ou CEP (50030-230)",
                     key="custom_orig",
                 )
             with rb2:
@@ -369,6 +372,7 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
                   {_weather_pill}
                   {_light_pill}
                   {_traffic_pill}
+                  {f'<span class="qr-ctx-pill">📅 Feriado: {html.escape(holiday_ctx.name)}</span>' if (holiday_ctx and holiday_ctx.is_holiday) else ''}
                   {_marked_chip}
                 </div>
                 """
@@ -392,8 +396,6 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
                 is_gps_origin=gps_active,
                 speed_m_per_min=_cur_tcfg[2],
                 marked_places=_marked_list,
-                city_suggestions=_active_city_suggestions,
-                live_checkins=_live_checkins,
             )
             components.html(map_html, height=670)
             mc1, mc2, mc3 = st.columns([1.4, 1.0, 1.0], gap="small")
@@ -478,6 +480,23 @@ def render_planejar_view(ctx: Dict[str, Any]) -> None:
                     </div>
                     """
                 )
+                if ai_insight is not None and ml_prediction is not None:
+                    _ai_bg = palette["good_soft"] if ai_insight.risk_tone == "good" else palette["warn_soft"]
+                    _ai_bd = palette["good"] if ai_insight.risk_tone == "good" else palette["warn"]
+                    _render_html(
+                        f"""
+                        <div style="background:{_ai_bg}; border:1px solid {_ai_bd}; border-radius:14px; padding:0.62rem 0.8rem; margin:0.45rem 0 0.65rem 0;">
+                          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.3rem;">
+                            <strong style="font-size:0.84rem; color:{palette['text']};">🧠 IA Sensorial • {html.escape(ai_insight.risk_badge)}</strong>
+                            <span style="font-size:0.74rem; color:{palette['muted']};">Confiança {ml_prediction.confidence_pct}%</span>
+                          </div>
+                          <div style="font-size:0.8rem; color:{palette['text']}; margin-top:0.25rem; line-height:1.42;">{html.escape(ai_insight.explanation)}</div>
+                          {f'<div style="font-size:0.78rem; color:{palette["muted"]}; margin-top:0.2rem;">{html.escape(ai_insight.zones_summary)}</div>' if ai_insight.zones_summary else ''}
+                          {f'<div style="font-size:0.78rem; color:{palette["accent"]}; font-weight:600; margin-top:0.2rem;">✨ {html.escape(ai_insight.personalized_note)}</div>' if ai_insight.personalized_note else ''}
+                        </div>
+                        """
+                    )
+
                 with st.expander("📊 Detalhes sensoriais e ritmo do trajeto", expanded=False):
                     _render_html(
                         f"""

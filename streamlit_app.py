@@ -488,11 +488,15 @@ gps_active = (
 )
 
 qaoa_layers = 2
-total_w = max(1, s_noise + s_crowd + s_glare + s_dist)
+_ml_bonuses, _ml_adapted_hint = adapt_user_weights(st.session_state.get("marked_places", []))
+_eff_noise = min(10, s_noise + _ml_bonuses["noise"])
+_eff_crowd = min(10, s_crowd + _ml_bonuses["crowd"])
+_eff_glare = min(10, s_glare + _ml_bonuses["glare"])
+total_w = max(1, _eff_noise + _eff_crowd + _eff_glare + s_dist)
 weights = SensoryWeights(
-    noise_weight=round(s_noise / total_w, 3),
-    crowd_weight=round(s_crowd / total_w, 3),
-    glare_weight=round(s_glare / total_w, 3),
+    noise_weight=round(_eff_noise / total_w, 3),
+    crowd_weight=round(_eff_crowd / total_w, 3),
+    glare_weight=round(_eff_glare / total_w, 3),
     distance_weight=round(s_dist / total_w, 3),
 )
 
@@ -668,6 +672,23 @@ if state:
     _live_checkins = get_all_live_checkins()
     _show_sugg = bool(st.session_state.get("show_city_suggestions", True)) and not focus_mode
     _active_city_suggestions = get_city_suggestions(origin=state["origin"]) if _show_sugg else []
+    _holiday_ctx = cached_holiday_context()
+    _ml_predictor = SensoryMLPredictor()
+    _ml_predictor.adapt_online(marked_places=_marked_list, live_checkins=_live_checkins)
+    _ml_prediction = _ml_predictor.predict_route(chosen, holiday_ctx=_holiday_ctx, live_checkins=_live_checkins)
+    _sensory_zones = cluster_sensory_zones(
+        state["refuges"],
+        state["hotspots"],
+        marked_places=_marked_list,
+        city_suggestions=_active_city_suggestions,
+    )
+    _ai_insight = build_ai_route_insight(
+        chosen,
+        _ml_prediction,
+        holiday_ctx=_holiday_ctx,
+        adapted_hint=_ml_adapted_hint,
+        zones=_sensory_zones,
+    )
     _marked_chip = (
         f'<span class="qr-ctx-pill">📌 {len(_marked_list)} {"espaço marcado" if len(_marked_list) == 1 else "espaços marcados"}</span>'
         if _marked_list
@@ -715,6 +736,10 @@ if state:
         "state": state,
         "traffic": traffic,
         "weather": weather,
+        "holiday_ctx": _holiday_ctx,
+        "ml_prediction": _ml_prediction,
+        "ai_insight": _ai_insight,
+        "sensory_zones": _sensory_zones,
     }
     if st.session_state["active_view"] == "pausa":
         render_pausa_view(_view_ctx)
