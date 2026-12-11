@@ -20,6 +20,8 @@ from src.sensory_atmosphere import (
     build_cloud_mascot_state,
     detect_festival,
     detect_southern_season,
+    build_pre_walk_checklist,
+    compute_calm_journey,
     render_cloud_mascot_svg,
 )
 
@@ -158,6 +160,30 @@ class TestQRota(unittest.TestCase):
         self.assertIn("<svg", svg)
         self.assertIn("ninoCloudGrad", svg)
 
+
+    def test_gentle_gamification_and_checklist(self) -> None:
+        sunny = RealtimeWeather(
+            temperature_c=31.0, feels_like_c=33.0, humidity_pct=55,
+            precipitation_mm=0.0, wind_kmh=10.0, cloud_cover_pct=10,
+            uv_index=8.0, is_day=True, weather_code=0,
+            condition_label="Céu limpo", condition_icon="☀️",
+            local_time_str="11:00", local_hour=11, weekday=1, is_live=True,
+        )
+        checklist = build_pre_walk_checklist(sunny)
+        self.assertEqual(len(checklist), 4)
+        self.assertTrue(any("Óculos" in label for _, label in checklist))
+
+        journey = compute_calm_journey(
+            walks_logged=1,
+            pauses_logged=1,
+            checklist_done=4,
+            checklist_total=4,
+            emotion_checked=True,
+            routes_compared=True,
+        )
+        self.assertGreaterEqual(journey.drops, 80)
+        self.assertEqual(journey.unlocked_count, 5)
+        self.assertEqual(journey.level_name, "Nuvem Serena")
 
 if __name__ == "__main__":
     unittest.main()

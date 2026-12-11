@@ -399,6 +399,7 @@ def build_cloud_mascot_state(
 
 def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66) -> str:
     """Desenha o SVG da Nuvem Viva adaptando formato, cor sutil, acessórios e detalhes sazonais."""
+    # Formatos distintos da nuvem conforme perfil/emoção
     if state.shape == "brisa":
         body_path = (
             "M18 54 C11 54 7 49 9 43 C10 38 15 35 20 35 C23 26 32 21 43 22 "
@@ -420,6 +421,7 @@ def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66) -> str:
             "C49 20 56 26 59 33 C65 33 71 38 71 45 C71 51 66 55 59 55 Z"
         )
 
+    # Expressões faciais
     if state.expression == "respirando":
         face_svg = (
             f'<path d="M29 40 Q32.5 37 36 40" stroke="{state.stroke}" stroke-width="2.2" stroke-linecap="round" fill="none"/>'
@@ -441,6 +443,7 @@ def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66) -> str:
             f'<path d="M35.5 45.8 Q40 49.2 44.5 45.8" stroke="{state.stroke}" stroke-width="2.2" stroke-linecap="round" fill="none"/>'
         )
 
+    # Acessório principal (perfil + clima + trânsito)
     acc_svg = ""
     if state.accessory == "fones":
         acc_svg = (
@@ -473,6 +476,7 @@ def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66) -> str:
             '<line x1="40" y1="20" x2="40" y2="15" stroke="#2F7A6F" stroke-width="2" stroke-linecap="round"/>'
         )
 
+    # Detalhe sutil sazonal ou festivo (nunca gritante ou piscante)
     detail_svg = ""
     if state.seasonal_detail == "estrela_natal":
         detail_svg = '<path d="M61 14 L62.6 18.2 L67 19.5 L62.6 20.8 L61 25 L59.4 20.8 L55 19.5 L59.4 18.2 Z" fill="#D4A44C" opacity="0.88"/>'
@@ -515,4 +519,131 @@ def render_cloud_mascot_svg(state: CloudMascotState, size: int = 66) -> str:
         f'{face_svg}'
         f'{acc_svg}'
         '</svg>'
+    )
+
+
+@dataclass(frozen=True)
+class CalmBadge:
+    key: str
+    icon: str
+    title: str
+    description: str
+    unlocked: bool
+
+
+@dataclass(frozen=True)
+class CalmJourneySummary:
+    drops: int
+    level_name: str
+    next_level_name: str
+    progress_pct: int
+    badges: Tuple[CalmBadge, ...]
+    unlocked_count: int
+    gentle_note: str
+
+
+def build_pre_walk_checklist(weather: RealtimeWeather) -> Tuple[Tuple[str, str], ...]:
+    """Gera itens curtos e úteis de preparo antes de sair, adaptados ao clima real."""
+    items = [
+        ("chk_audio", "🎧 Fone ou abafador separado"),
+        ("chk_water", "💧 Garrafinha de água na bolsa"),
+    ]
+    if weather.precipitation_mm >= 0.2:
+        items.append(("chk_weather", "☂️ Guarda-chuva ou capa leve"))
+    elif weather.is_day and weather.uv_index >= 5.5:
+        items.append(("chk_weather", "🕶️ Óculos escuros ou boné para o sol"))
+    else:
+        items.append(("chk_weather", "🧥 Roupa confortável para o clima"))
+    items.append(("chk_pause", "🌿 Já olhei os pontos de pausa do trajeto"))
+    return tuple(items)
+
+
+def compute_calm_journey(
+    walks_logged: int,
+    pauses_logged: int,
+    checklist_done: int,
+    checklist_total: int,
+    emotion_checked: bool,
+    routes_compared: bool,
+) -> CalmJourneySummary:
+    """Gamificação gentil (sem pressão ou punição): celebra preparo, pausas e autocuidado."""
+    drops = (
+        10
+        + walks_logged * 25
+        + pauses_logged * 15
+        + checklist_done * 5
+        + (10 if emotion_checked else 0)
+        + (10 if routes_compared else 0)
+    )
+
+    levels = [
+        (0, "Brisa Leve", "Nuvem Serena", 45),
+        (45, "Nuvem Serena", "Céu de Calma", 95),
+        (95, "Céu de Calma", "Guardião do Silêncio", 160),
+        (160, "Guardião do Silêncio", "Sintonia Plena", 240),
+    ]
+    level_name, next_name, progress_pct = "Brisa Leve", "Nuvem Serena", 20
+    for low, name, nxt, high in levels:
+        if drops >= low:
+            level_name = name
+            next_name = nxt
+            span = max(1, high - low)
+            progress_pct = min(100, int(round(((drops - low) / span) * 100)))
+
+    badges = (
+        CalmBadge(
+            key="primeiro_passo",
+            icon="🌱",
+            title="Primeiro passo calmo",
+            description="Planejou um trajeto priorizando seu conforto.",
+            unlocked=True,
+        ),
+        CalmBadge(
+            key="saida_previsivel",
+            icon="🎒",
+            title="Saída previsível",
+            description="Completou a lista de preparo antes de sair.",
+            unlocked=checklist_total > 0 and checklist_done >= checklist_total,
+        ),
+        CalmBadge(
+            key="guardiao_pausa",
+            icon="🫁",
+            title="Guardião da pausa",
+            description="Separou um momento para respirar com calma.",
+            unlocked=pauses_logged >= 1,
+        ),
+        CalmBadge(
+            key="sintonia_nino",
+            icon="☁️",
+            title="Sintonia com o Nino",
+            description="Marcou como está se sentindo para adaptar o app.",
+            unlocked=emotion_checked,
+        ),
+        CalmBadge(
+            key="caminhada_registrada",
+            icon="🧭",
+            title="Caminho no seu ritmo",
+            description="Registrou uma caminhada ou comparou alternativas no mapa.",
+            unlocked=walks_logged >= 1 or routes_compared,
+        ),
+    )
+    unlocked_count = sum(1 for b in badges if b.unlocked)
+
+    if unlocked_count >= 4:
+        gentle_note = "Você está cuidando muito bem do seu ritmo hoje. Siga sem pressa!"
+    elif pauses_logged >= 1:
+        gentle_note = "Fazer pausas conta pontos de cuidado aqui — ótimo trabalho."
+    elif checklist_done > 0:
+        gentle_note = "Preparar pequenos detalhes antes de sair deixa o trajeto muito mais leve."
+    else:
+        gentle_note = "Cada pequeno cuidado soma Gotinhas de Calma com o Nino, no seu tempo."
+
+    return CalmJourneySummary(
+        drops=drops,
+        level_name=level_name,
+        next_level_name=next_name,
+        progress_pct=progress_pct,
+        badges=badges,
+        unlocked_count=unlocked_count,
+        gentle_note=gentle_note,
     )
