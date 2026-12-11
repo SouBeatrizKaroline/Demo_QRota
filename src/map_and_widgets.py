@@ -473,6 +473,18 @@ def render_leaflet_map(
           line-height: 1.45 !important;
           color: {palette["text"]} !important;
         }}
+        .leaflet-control-layers {{
+          background: {palette["surface"]} !important;
+          color: {palette["text"]} !important;
+          border: 1px solid {palette["border"]} !important;
+          border-radius: 12px !important;
+          box-shadow: 0 6px 18px rgba(0,0,0,0.16) !important;
+          font-family: "Lexend", sans-serif !important;
+          font-size: 12px !important;
+        }}
+        .leaflet-control-layers-expanded {{
+          padding: 8px 12px !important;
+        }}
         .leaflet-control-zoom a {{
           background: {palette["surface"]} !important;
           color: {palette["text"]} !important;
@@ -515,10 +527,59 @@ def render_leaflet_map(
           }});
         }}
         const map = L.map('map', {{ zoomControl: true }}).setView([{center_lat}, {center_lon}], 14);
-        L.tileLayer('{palette["map_tiles"]}', {{
-          attribution: '&copy; OpenStreetMap &copy; CARTO',
+        const primaryTileUrl = '{palette["map_tiles"]}';
+        const refTileUrl = '{palette.get("map_ref_tiles", "")}';
+        const primaryAttr = '{palette.get("map_attribution", "&copy; OpenStreetMap &copy; Esri")}';
+
+        const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png', {{
+          attribution: '&copy; OpenStreetMap',
           maxZoom: 19
-        }}).addTo(map);
+        }});
+        const esriTopoLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{{z}}/{{y}}/{{x}}', {{
+          attribution: '&copy; Esri &copy; OpenStreetMap',
+          maxZoom: 19
+        }});
+        const openTopoLayer = L.tileLayer('https://{{s}}.tile.opentopomap.org/{{z}}/{{x}}/{{y}}.png', {{
+          attribution: '&copy; OpenTopoMap &copy; OpenStreetMap',
+          maxZoom: 17
+        }});
+
+        const primaryBase = L.tileLayer(primaryTileUrl, {{
+          attribution: primaryAttr,
+          maxZoom: 19
+        }});
+        let themeLayer = primaryBase;
+        if (refTileUrl) {{
+          const refOverlay = L.tileLayer(refTileUrl, {{
+            attribution: primaryAttr,
+            maxZoom: 19,
+            pane: 'overlayPane'
+          }});
+          themeLayer = L.layerGroup([primaryBase, refOverlay]);
+        }}
+        themeLayer.addTo(map);
+
+        // Fallback automático: se o provedor principal falhar, troca para OpenStreetMap sem quebrar o mapa
+        let tileErrCount = 0;
+        primaryBase.on('tileerror', () => {{
+          tileErrCount += 1;
+          if (tileErrCount === 3 && !map.hasLayer(osmLayer)) {{
+            map.removeLayer(themeLayer);
+            osmLayer.addTo(map);
+          }}
+        }});
+
+        // Seletor de camadas complementares 100% gratuitas e sem API key
+        L.control.layers(
+          {{
+            '🗺️ Mapa do tema': themeLayer,
+            '🏙️ OpenStreetMap (Ruas)': osmLayer,
+            '🌿 Parques & Relevo (Esri)': esriTopoLayer,
+            '⛰️ Topográfico (OpenTopoMap)': openTopoLayer
+          }},
+          null,
+          {{ collapsed: true, position: 'topright' }}
+        ).addTo(map);
 
         const routes = {json.dumps(routes_js)};
         const bounds = [];
