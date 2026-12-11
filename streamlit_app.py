@@ -643,30 +643,66 @@ _render_html(build_app_css(palette, font_px, root_html_px, focus_mode, breath_an
 # Tela de Login simples e direta estilo Dontpad (sem senha, sem cadastro)
 # ---------------------------------------------------------------------------
 if not st.session_state.get("auth_entered", False):
-    _render_html('<div style="height:1.4rem;"></div>')
-    _, l_mid, _ = st.columns([0.85, 1.7, 0.85])
-    with l_mid:
+    _render_html('<span class="qr-login-shell-anchor"></span>')
+    l_hero, l_form = st.columns([1.18, 0.95], gap="large")
+    with l_hero:
         _render_html(
             f'''
-            <div class="qr-login-card">
-              <div style="display:flex; align-items:center; gap:0.85rem; margin-bottom:0.85rem;">
+            <div class="qr-login-hero">
+              <svg class="qr-login-hero-bg" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M18 165 C55 120, 95 145, 130 95 C155 60, 175 45, 192 22" stroke="{palette["accent"]}" stroke-width="6" stroke-linecap="round" stroke-dasharray="10 10"/>
+                <circle cx="18" cy="165" r="10" fill="{palette["accent"]}"/>
+                <circle cx="130" cy="95" r="8" fill="{palette["accent"]}"/>
+                <circle cx="192" cy="22" r="10" fill="{palette["accent"]}"/>
+              </svg>
+              <div class="qr-login-brand-row">
                 <div>{_qrota_logo_svg(palette)}</div>
-                <div>
-                  <div style="font-size:1.5rem; font-weight:800; color:{palette["text"]}; line-height:1.15;">QRota</div>
-                  <div style="font-size:0.88rem; color:{palette["muted"]};">Navegação sensorial no seu ritmo</div>
+                <div style="font-size:0.95rem; font-weight:800; color:{palette["text"]};">QRota</div>
+                <span style="color:{palette["muted"]}; font-size:0.82rem;">· Navegação Sensorial</span>
+              </div>
+              <div class="qr-login-hero-title">
+                Caminhos pensados para o seu conforto sensorial.
+              </div>
+              <div class="qr-login-hero-sub">
+                Planeje trajetos combinando mais silêncio, sombra, menos multidão e o seu jeito de se locomover — com um mapa que aprende quais lugares te ajudam e quais você prefere evitar.
+              </div>
+              <div class="qr-login-feature-list">
+                <div class="qr-login-feature-item">
+                  <div class="qr-login-feature-ico">🗺️</div>
+                  <div>
+                    <div class="qr-login-feature-title">Rotas no seu ritmo</div>
+                    <div class="qr-login-feature-desc">Combine vários filtros sensoriais e escolha entre caminhada, corrida, bicicleta, transporte público, carro ou moto.</div>
+                  </div>
                 </div>
-              </div>
-              <div style="font-size:1.12rem; font-weight:700; color:{palette["text"]}; margin-bottom:0.35rem;">
-                Entre no seu Céu — simples como o Dontpad
-              </div>
-              <div style="font-size:0.9rem; color:{palette["muted"]}; line-height:1.52;">
-                Sem senha, sem e-mail e sem cadastro. Digite um nome só seu para guardar seus
-                <strong>espaços marcados</strong> (lugares que geram sobrecarga ou que ajudam), filtros e anotações — e apague tudo quando quiser.
+                <div class="qr-login-feature-item">
+                  <div class="qr-login-feature-ico">📌</div>
+                  <div>
+                    <div class="qr-login-feature-title">Mapa com os seus espaços</div>
+                    <div class="qr-login-feature-desc">Marque locais que geram sobrecarga (com o motivo) ou refúgios que te acolhem — as rotas já se adaptam automaticamente.</div>
+                  </div>
+                </div>
+                <div class="qr-login-feature-item">
+                  <div class="qr-login-feature-ico">☁️</div>
+                  <div>
+                    <div class="qr-login-feature-title">Simples como o Dontpad</div>
+                    <div class="qr-login-feature-desc">Sem senha, e-mail ou cadastro. Tudo fica salvo no apelido que você escolher e pode ser apagado em 1 clique.</div>
+                  </div>
+                </div>
               </div>
             </div>
             '''
         )
+    with l_form:
         with st.container(border=True):
+            _render_html(
+                '''
+                <span class="qr-login-form-anchor"></span>
+                <div class="qr-login-form-title">Entre no seu Céu</div>
+                <div class="qr-login-form-sub">
+                  Digite um apelido só seu para abrir seus espaços salvos ou criar uma conta nova na hora.
+                </div>
+                '''
+            )
             login_slug_raw = st.text_input(
                 "Nome da sua conta / Céu",
                 value=st.session_state.get("sky_slug", ""),
@@ -683,45 +719,43 @@ if not st.session_state.get("auth_entered", False):
                 )
                 _render_html(
                     f'<div class="qr-login-url-pill">🔗 qrota-app.streamlit.app/?ceu={html.escape(preview_slug)}</div>'
-                    f'<div style="font-size:0.82rem; color:{palette["muted"]}; margin:0.4rem 0 0.75rem 0;">{status_hint}</div>'
+                    f'<div style="font-size:0.83rem; color:{palette["muted"]}; margin:0.45rem 0 1rem 0;">{status_hint}</div>'
                 )
             else:
                 _render_html(
-                    f'<div style="font-size:0.82rem; color:{palette["muted"]}; margin:0.15rem 0 0.75rem 0;">'
-                    'Dica: use um apelido fácil de lembrar. Qualquer pessoa que souber o link exato abre o mesmo espaço.</div>'
+                    f'<div style="font-size:0.83rem; color:{palette["muted"]}; margin:0.2rem 0 1rem 0;">'
+                    'Dica: use um apelido fácil de lembrar. Qualquer pessoa com o link exato abre o mesmo espaço.</div>'
                 )
 
-            lb1, lb2 = st.columns([1.25, 1.0], gap="small")
-            with lb1:
-                if st.button("☁️ Entrar na minha conta", type="primary", use_container_width=True, key="btn_login_enter"):
-                    if not preview_slug:
-                        st.warning("Digite um nome curto (letras ou números) ou clique em entrar sem conta.")
+            if st.button("☁️ Entrar na minha conta", type="primary", use_container_width=True, key="btn_login_enter"):
+                if not preview_slug:
+                    st.warning("Digite um nome curto (letras ou números) ou clique em explorar sem conta.")
+                else:
+                    loaded = load_sky(preview_slug)
+                    if loaded:
+                        _apply_sky_data(loaded, preview_slug)
+                        st.toast(f"Bem-vindo(a) de volta ao Céu '{preview_slug}'! ☁️")
                     else:
-                        loaded = load_sky(preview_slug)
-                        if loaded:
-                            _apply_sky_data(loaded, preview_slug)
-                            st.toast(f"Bem-vindo(a) de volta ao Céu '{preview_slug}'! ☁️")
-                        else:
-                            st.session_state["sky_slug"] = preview_slug
-                            st.session_state["auth_entered"] = True
-                            _persist_active_sky()
-                            st.toast(f"Seu Céu '{preview_slug}' foi criado! ☁️")
-                        st.query_params["ceu"] = preview_slug
-                        st.rerun()
-            with lb2:
-                if st.button("Explorar sem conta agora", use_container_width=True, key="btn_login_guest"):
-                    st.session_state["auth_entered"] = True
+                        st.session_state["sky_slug"] = preview_slug
+                        st.session_state["auth_entered"] = True
+                        _persist_active_sky()
+                        st.toast(f"Seu Céu '{preview_slug}' foi criado! ☁️")
+                    st.query_params["ceu"] = preview_slug
                     st.rerun()
 
-        _render_html(
-            f'''
-            <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:0.55rem; margin-top:0.85rem;">
-              <span class="qr-ctx-pill">📌 Marque locais de sobrecarga e o motivo</span>
-              <span class="qr-ctx-pill">🌿 Salve espaços que te ajudam</span>
-              <span class="qr-ctx-pill">🗑️ Apague tudo em 1 clique</span>
-            </div>
-            '''
-        )
+            _render_html('<div class="qr-login-divider">ou</div>')
+
+            if st.button("Explorar sem conta agora", use_container_width=True, key="btn_login_guest"):
+                st.session_state["auth_entered"] = True
+                st.rerun()
+
+            _render_html(
+                '''
+                <div class="qr-login-footnote">
+                  🔒 Sem senha &nbsp;•&nbsp; Sem e-mail &nbsp;•&nbsp; Apague tudo em 1 clique
+                </div>
+                '''
+            )
     st.stop()
 
 # ---------------------------------------------------------------------------
