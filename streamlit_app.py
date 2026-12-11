@@ -116,6 +116,77 @@ SENSORY_PROFILES: Dict[str, Tuple[int, int, int, int, str]] = {
 }
 
 
+def _build_google_maps_url(
+    origin: Tuple[float, float],
+    destination: Tuple[float, float],
+    osrm_route: Dict[str, Any],
+    transport_mode: str,
+) -> str:
+    """Monta link real de navegacao no Google Maps seguindo waypoints da rota calma."""
+    mode_map = {
+        "caminhada": "walking",
+        "bicicleta": "bicycling",
+        "carro": "driving",
+        "moto": "driving",
+        "onibus": "transit",
+        "metro": "transit",
+    }
+    gmode = mode_map.get(transport_mode, "walking")
+    coords = osrm_route.get("geometry", {}).get("coordinates", [])
+    waypoints: List[str] = []
+    if len(coords) >= 6:
+        for frac in (0.33, 0.66):
+            lon, lat = coords[int(len(coords) * frac)]
+            waypoints.append(f"{lat:.5f},{lon:.5f}")
+    params = {
+        "api": "1",
+        "origin": f"{origin[0]:.5f},{origin[1]:.5f}",
+        "destination": f"{destination[0]:.5f},{destination[1]:.5f}",
+        "travelmode": gmode,
+    }
+    if waypoints and gmode != "transit":
+        params["waypoints"] = "|".join(waypoints)
+    return "https://www.google.com/maps/dir/?" + urllib.parse.urlencode(params)
+
+
+def _comparison_bars_html(
+    chosen_ev: RouteEvaluation,
+    alt_ev: RouteEvaluation,
+    palette: Dict[str, str],
+) -> str:
+    """Gera comparativo visual em barras (Rota recomendada vs. alternativa)."""
+    c_seg = chosen_ev.candidate.segments[0]
+    a_seg = alt_ev.candidate.segments[0]
+    rows = [
+        ("Som na rua", max(8, min(100, int((c_seg.noise_db - 42.0) / 44.0 * 100))), max(8, min(100, int((a_seg.noise_db - 42.0) / 44.0 * 100)))),
+        ("Movimento", max(8, min(100, int(c_seg.crowd_index * 100))), max(8, min(100, int(a_seg.crowd_index * 100)))),
+        ("Claridade", max(8, min(100, int(c_seg.glare_index * 100))), max(8, min(100, int(a_seg.glare_index * 100)))),
+    ]
+    items_html = ""
+    for lbl, c_pct, a_pct in rows:
+        items_html += f"""
+        <div style="margin-top:0.5rem;">
+          <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:{palette['text']}; margin-bottom:0.2rem;">
+            <strong>{lbl}</strong>
+            <span style="color:{palette['muted']};">QRota {c_pct}% vs. Outra {a_pct}%</span>
+          </div>
+          <div style="background:{palette['soft']}; border-radius:999px; height:7px; overflow:hidden; margin-bottom:3px;">
+            <div style="width:{c_pct}%; height:100%; background:{palette['good']}; border-radius:999px;"></div>
+          </div>
+          <div style="background:{palette['soft']}; border-radius:999px; height:6px; overflow:hidden;">
+            <div style="width:{a_pct}%; height:100%; background:{palette['route_alt']}; border-radius:999px;"></div>
+          </div>
+        </div>
+        """
+    return f"""
+    <div style="background:{palette['card']}; border:1px solid {palette['border']}; border-radius:14px; padding:0.75rem 0.9rem; margin-top:0.55rem;">
+      <div style="font-size:0.82rem; font-weight:700; color:{palette['text']};">Comparativo visual (menor barra = mais calma)</div>
+      <div style="font-size:0.74rem; color:{palette['muted']}; margin-top:0.1rem;">Verde: caminho selecionado | Âmbar: alternativa comparada</div>
+      {items_html}
+    </div>
+    """
+
+
 def _combine_active_filters(active_filters: List[str]) -> Tuple[int, int, int, int, str]:
     """Combina 1 ou mais filtros sensoriais selecionados pelo usuário."""
     valid = [f for f in active_filters if f in SENSORY_PROFILES]
@@ -293,21 +364,64 @@ def reverse_geocode_coords(lat: float, lon: float) -> str:
     return f"{lat:.5f}, {lon:.5f}"
 
 
-@st.cache_data(ttl=600)
+_KNOWN_PLACES_FALLBACK: Dict[str, Tuple[float, float, str]] = {
+    "praca do marco zero, recife, pe": (-8.063169, -34.871139, "Praça do Marco Zero, Recife, PE"),
+    "parque da jaqueira, recife, pe": (-8.036922, -34.904664, "Parque da Jaqueira, Recife, PE"),
+    "masp, avenida paulista, sao paulo, sp": (-23.561414, -46.655882, "MASP, Avenida Paulista, São Paulo, SP"),
+    "parque ibirapuera, sao paulo, sp": (-23.587416, -46.657634, "Parque Ibirapuera, São Paulo, SP"),
+    "cinelandia, rio de janeiro, rj": (-22.911014, -43.176335, "Cinelândia, Rio de Janeiro, RJ"),
+    "parque do flamengo, rio de janeiro, rj": (-22.929642, -43.172665, "Parque do Flamengo, Rio de Janeiro, RJ"),
+}
+
+
+def _norm_place_key(text: str) -> str:
+    import unicodedata
+    s = unicodedata.normalize("NFKD", (text or "").strip().lower())
+    return "".join(ch for ch in s if not unicodedata.combining(ch))
+
+
+@st.cache_data(ttl=1800)
 def geocode_address(query: str) -> Tuple[float, float, str]:
     coords = parse_lat_lon(query)
     if coords is not None:
         lat, lon = coords
         return lat, lon, reverse_geocode_coords(lat, lon)
-    encoded = urllib.parse.urlencode({"q": query, "format": "json", "limit": 1})
-    data = _http_get_json(f"https://nominatim.openstreetmap.org/search?{encoded}")
-    if not data:
-        raise ValueError(f"Não encontramos esse endereço no mapa: {query}")
-    item = data[0]
-    return float(item["lat"]), float(item["lon"]), str(item.get("display_name", query))
+
+    last_err: Optional[Exception] = None
+
+    # 1. Photon (Komoot / OpenStreetMap) - mais resiliente em IPs compartilhados de nuvem
+    try:
+        enc_p = urllib.parse.urlencode({"q": query, "limit": 1})
+        pdata = _http_get_json(f"https://photon.komoot.io/api/?{enc_p}", timeout=10)
+        feats = pdata.get("features", []) if isinstance(pdata, dict) else []
+        if feats:
+            lon, lat = feats[0]["geometry"]["coordinates"]
+            props = feats[0].get("properties", {})
+            label_parts = [props.get("name"), props.get("city") or props.get("state")]
+            label = ", ".join(str(x) for x in label_parts if x) or query
+            return float(lat), float(lon), label
+    except Exception as exc:
+        last_err = exc
+
+    # 2. Nominatim (OpenStreetMap oficial)
+    try:
+        encoded = urllib.parse.urlencode({"q": query, "format": "json", "limit": 1})
+        data = _http_get_json(f"https://nominatim.openstreetmap.org/search?{encoded}", timeout=10)
+        if data:
+            item = data[0]
+            return float(item["lat"]), float(item["lon"]), str(item.get("display_name", query))
+    except Exception as exc:
+        last_err = exc
+
+    # 3. Fallback local apenas para os trajetos de exemplo ja verificados
+    nkey = _norm_place_key(query)
+    if nkey in _KNOWN_PLACES_FALLBACK:
+        return _KNOWN_PLACES_FALLBACK[nkey]
+
+    raise ValueError(f"Não encontramos esse endereço no mapa agora: {query} ({last_err or 'sem retorno'})")
 
 
-@st.cache_data(ttl=600)
+@st.cache_data(ttl=900)
 def fetch_osrm_routes(
     origin: Tuple[float, float],
     destination: Tuple[float, float],
@@ -316,21 +430,31 @@ def fetch_osrm_routes(
     lat1, lon1 = origin
     lat2, lon2 = destination
     profiles_to_try = [osrm_profile] if osrm_profile == "foot" else [osrm_profile, "foot"]
-    last_err: Optional[Exception] = None
+    fossgis_map = {"foot": "routed-foot", "bike": "routed-bike", "cycling": "routed-bike", "driving": "routed-car", "car": "routed-car"}
+
+    urls_to_try: List[str] = []
     for prof in profiles_to_try:
-        url = (
+        urls_to_try.append(
             f"https://router.project-osrm.org/route/v1/{prof}/"
             f"{lon1},{lat1};{lon2},{lat2}?alternatives=3&overview=full&geometries=geojson&steps=true"
         )
+        fg = fossgis_map.get(prof, "routed-foot")
+        urls_to_try.append(
+            f"https://routing.openstreetmap.de/{fg}/route/v1/driving/"
+            f"{lon1},{lat1};{lon2},{lat2}?alternatives=3&overview=full&geometries=geojson&steps=true"
+        )
+
+    last_err: Optional[Exception] = None
+    for url in urls_to_try:
         try:
-            data = _http_get_json(url)
+            data = _http_get_json(url, timeout=12)
             routes = data.get("routes", [])
             if routes:
                 return routes
         except Exception as exc:
             last_err = exc
             continue
-    raise ValueError(f"Não encontramos um trajeto entre esses dois lugares. ({last_err or 'sem rotas'})")
+    raise ValueError(f"Não encontramos um trajeto entre esses dois lugares agora. ({last_err or 'sem rotas'})")
 
 
 @st.cache_data(ttl=600)
@@ -478,6 +602,7 @@ def _apply_sky_data(data: Dict[str, Any], slug: str) -> None:
         st.session_state["emotion_key"] = data["emotion_key"]
     if data.get("profile_name") in SENSORY_PROFILES:
         st.session_state["profile_name"] = data["profile_name"]
+        st.session_state["_last_sidebar_profile"] = data["profile_name"]
     if isinstance(data.get("active_filters"), list) and data["active_filters"]:
         st.session_state["active_filters"] = [f for f in data["active_filters"] if f in SENSORY_PROFILES] or ["Equilibrado"]
     if data.get("transport_mode") in TRANSPORT_MODES:
@@ -509,6 +634,11 @@ def _persist_active_sky() -> None:
         },
     )
 
+
+# Aplica carregamento pendente de conta/Céu ANTES de instanciar qualquer widget (evita StreamlitWidgetAlreadyInstantiatedError)
+if "_pending_sky_load" in st.session_state:
+    _p_data, _p_slug = st.session_state.pop("_pending_sky_load")
+    _apply_sky_data(_p_data, _p_slug)
 
 # Ações rápidas vindas do Nino flutuante (?acao=pausa|ritmo|locais) e Céu estilo Dontpad (?ceu=nome)
 _qp_init = st.query_params
@@ -588,6 +718,11 @@ with st.sidebar:
         key="profile_name",
         label_visibility="collapsed",
     )
+    if st.session_state.get("_last_sidebar_profile") is None:
+        st.session_state["_last_sidebar_profile"] = profile_name
+    elif st.session_state["_last_sidebar_profile"] != profile_name:
+        st.session_state["_last_sidebar_profile"] = profile_name
+        st.session_state["active_filters"] = [profile_name]
     active_filters_now = st.session_state.get("active_filters", ["Equilibrado"])
     def_noise, def_crowd, def_glare, def_dist, profile_desc = _combine_active_filters(active_filters_now)
     _flt_key = "_".join(sorted(active_filters_now))
@@ -713,9 +848,9 @@ if not st.session_state.get("auth_entered", False):
             if preview_slug:
                 exists_now = sky_exists(preview_slug)
                 status_hint = (
-                    "✨ Conta encontrada — seus espaços e preferências serão carregados."
+                    "✨ Conta encontrada: seus espaços e preferências serão carregados."
                     if exists_now
-                    else "☁️ Nome livre — criaremos seu espaço agora automaticamente."
+                    else "☁️ Nome livre: criaremos seu espaço agora automaticamente."
                 )
                 _render_html(
                     f'<div class="qr-login-url-pill">🔗 qrota-app.streamlit.app/?ceu={html.escape(preview_slug)}</div>'
@@ -733,7 +868,7 @@ if not st.session_state.get("auth_entered", False):
                 else:
                     loaded = load_sky(preview_slug)
                     if loaded:
-                        _apply_sky_data(loaded, preview_slug)
+                        st.session_state["_pending_sky_load"] = (loaded, preview_slug)
                         st.toast(f"Bem-vindo(a) de volta ao Céu '{preview_slug}'! ☁️")
                     else:
                         st.session_state["sky_slug"] = preview_slug
@@ -851,7 +986,7 @@ with st.container(border=True):
             key="top_toggle_txt",
         ):
             st.session_state["large_font"] = not large_font
-            st.toast("Texto ampliado ativado (A+) 🔎" if not large_font else "Tamanho de texto padrão restaurado")
+            st.toast("Texto ampliado ativado (A+) 🔎" if not large_font else "Tamanho inicial do texto restaurado")
             st.rerun()
     with nav_acc:
         _acc_slug = st.session_state.get("sky_slug", "")
@@ -986,10 +1121,10 @@ def _compute_and_store_route(orig_q: str, dest_q: str) -> None:
                 (i for i, c in enumerate(candidates) if c.route_id == result.selected_route_id),
                 best_idx,
             )
-            chosen_idx = qaoa_idx if result.sensory_reduction_pct >= 0 else best_idx
+            chosen_idx = qaoa_idx
 
             _mp_sig = tuple((p.get("id"), p.get("kind"), p.get("lat"), p.get("lon")) for p in st.session_state.get("marked_places", []))
-            st.session_state["qrota_key"] = ("v8", orig_q, dest_q, s_noise, s_crowd, s_glare, s_dist, st.session_state.get("transport_mode", "caminhada"), _mp_sig)
+            st.session_state["qrota_key"] = ("v9", orig_q, dest_q, s_noise, s_crowd, s_glare, s_dist, qaoa_layers, st.session_state.get("transport_mode", "caminhada"), _mp_sig)
             st.session_state["manual_route_idx"] = None
             st.session_state["walk_step_idx"] = 0
             st.session_state["qrota_state"] = {
@@ -1013,7 +1148,7 @@ def _compute_and_store_route(orig_q: str, dest_q: str) -> None:
 
 
 _cur_mp_sig = tuple((p.get("id"), p.get("kind"), p.get("lat"), p.get("lon")) for p in st.session_state.get("marked_places", []))
-current_query_key = ("v8", origin_text, dest_text, s_noise, s_crowd, s_glare, s_dist, st.session_state.get("transport_mode", "caminhada"), _cur_mp_sig)
+current_query_key = ("v9", origin_text, dest_text, s_noise, s_crowd, s_glare, s_dist, qaoa_layers, st.session_state.get("transport_mode", "caminhada"), _cur_mp_sig)
 if st.session_state.get("qrota_key") != current_query_key:
     _compute_and_store_route(origin_text, dest_text)
 
@@ -1360,6 +1495,7 @@ if state:
                                     new_flts = base if base else ["Equilibrado"]
                                 st.session_state["active_filters"] = new_flts
                                 st.session_state["pending_profile_name"] = new_flts[0]
+                                st.session_state["_last_sidebar_profile"] = new_flts[0]
                                 _persist_active_sky()
                                 st.toast("Filtros ativos: " + " + ".join(new_flts) + " 🌿")
                                 st.rerun()
@@ -1492,7 +1628,24 @@ if state:
                         """
                     )
 
+                    _active_osrm = state["osrm_routes"][min(active_idx, len(state["osrm_routes"]) - 1)]
+                    _gmaps_url = _build_google_maps_url(
+                        state["origin"],
+                        state["destination"],
+                        _active_osrm,
+                        _cur_tmode,
+                    )
+                    st.link_button(
+                        "📱 Abrir navegação no celular (Google Maps)",
+                        _gmaps_url,
+                        use_container_width=True,
+                    )
+
                     if len(evaluations) >= 2 and not focus_mode:
+                        _other_evs = [ev for _idx_e, ev in enumerate(evaluations) if _idx_e != active_idx]
+                        if _other_evs:
+                            _worst_alt = min(_other_evs, key=lambda ev: ev.comfort_score)
+                            _render_html(_comparison_bars_html(chosen, _worst_alt, palette))
                         for _ri, _rev in enumerate(evaluations):
                             _is_act = (_ri == active_idx)
                             _r_title = (
@@ -1658,7 +1811,7 @@ if state:
                         st.toast("Espaço salvo na sua conta (+5 gotinhas)! 📌")
                         st.rerun()
                 if not st.session_state.get("sky_slug"):
-                    st.caption("Você está sem conta ativa — entre com um nome estilo Dontpad no botão 🔑 Entrar no topo para guardar para sempre.")
+                    st.caption("Você está sem conta ativa: entre com um nome estilo Dontpad no botão 🔑 Entrar no topo para guardar para sempre.")
 
         # Seção Meus Espaços Marcados (grade de 2 colunas com filtro e remoção)
         _render_html('<div style="height:0.65rem;"></div>')
@@ -1836,7 +1989,7 @@ if state:
                     else:
                         existing = load_sky(clean)
                         if existing and clean != cur_slug:
-                            _apply_sky_data(existing, clean)
+                            st.session_state["_pending_sky_load"] = (existing, clean)
                             st.query_params["ceu"] = clean
                             st.toast(f"Céu '{clean}' carregado com sucesso! ☁️")
                         else:
