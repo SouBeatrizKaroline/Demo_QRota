@@ -7,6 +7,7 @@ em tempo real (Open-Meteo) e otimização quântica (IBM Qiskit QAOA), com a mas
 from __future__ import annotations
 
 import html
+import importlib
 import json
 import urllib.parse
 import urllib.request
@@ -17,24 +18,28 @@ import streamlit.components.v1 as components
 
 from src.graph_qubo import CandidateRoute, SensoryWeights, UrbanSegment
 from src.qaoa_router import QISKIT_AVAILABLE, optimize_calm_route
-from src.realtime_context import (
-    RealtimeWeather,
-    RouteEvaluation,
-    RouteStepCue,
-    TrafficContext,
-    USER_AGENT,
-    build_mascot_message,
-    comfort_badge_pt,
-    evaluate_osrm_route,
-    explain_recommendation,
-    fetch_realtime_weather,
-    format_duration_pt,
-    format_km_pt,
-    glare_label_pt,
-    infer_traffic_context,
-    noise_label_pt,
-    traffic_label_pt,
-)
+import src.realtime_context as _rc
+
+# Garante recarga segura do submódulo durante hot-reload no Streamlit Cloud
+if not all(hasattr(_rc, _sym) for _sym in ("RouteStepCue", "build_mascot_message", "format_duration_pt", "format_km_pt")):
+    _rc = importlib.reload(_rc)
+
+RealtimeWeather = _rc.RealtimeWeather
+RouteEvaluation = _rc.RouteEvaluation
+RouteStepCue = _rc.RouteStepCue
+TrafficContext = _rc.TrafficContext
+USER_AGENT = _rc.USER_AGENT
+build_mascot_message = _rc.build_mascot_message
+comfort_badge_pt = _rc.comfort_badge_pt
+evaluate_osrm_route = _rc.evaluate_osrm_route
+explain_recommendation = _rc.explain_recommendation
+fetch_realtime_weather = _rc.fetch_realtime_weather
+format_duration_pt = _rc.format_duration_pt
+format_km_pt = _rc.format_km_pt
+glare_label_pt = _rc.glare_label_pt
+infer_traffic_context = _rc.infer_traffic_context
+noise_label_pt = _rc.noise_label_pt
+traffic_label_pt = _rc.traffic_label_pt
 
 try:
     import qiskit  # type: ignore
