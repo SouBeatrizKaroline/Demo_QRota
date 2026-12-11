@@ -10,9 +10,10 @@ from __future__ import annotations
 import html
 import importlib
 import json
+import re
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -207,14 +208,233 @@ def _http_get_json(url: str, timeout: int = 12) -> Any:
         return json.loads(resp.read().decode("utf-8"))
 
 
+_COORD_RE = re.compile(r"^\s*(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)\s*$")
+
+
+def parse_lat_lon(query: str) -> Optional[Tuple[float, float]]:
+    """Reconhece coordenadas diretas no formato 'lat, lon' (ex.: vindas do GPS)."""
+    match = _COORD_RE.match(query or "")
+    if not match:
+        return None
+    lat, lon = float(match.group(1)), float(match.group(2))
+    if -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0:
+        return lat, lon
+    return None
+
+
+@st.cache_data(ttl=600)
+def reverse_geocode_coords(lat: float, lon: float) -> str:
+    """Converte latitude e longitude do GPS em um endereço legível em português."""
+    try:
+        encoded = urllib.parse.urlencode(
+            {"lat": f"{lat:.6f}", "lon": f"{lon:.6f}", "format": "jsonv2", "accept-language": "pt-BR"}
+        )
+        data = _http_get_json(f"https://nominatim.openstreetmap.org/reverse?{encoded}", timeout=8)
+        addr = data.get("address", {}) if isinstance(data, dict) else {}
+        road = addr.get("road") or addr.get("pedestrian") or addr.get("neighbourhood") or addr.get("suburb")
+        suburb = addr.get("suburb") or addr.get("neighbourhood")
+        city = addr.get("city") or addr.get("town") or addr.get("municipality") or addr.get("state")
+        parts = [x for x in (road, suburb if suburb != road else None, city) if x]
+        if parts:
+            return ", ".join(parts)
+        if isinstance(data, dict) and data.get("display_name"):
+            return str(data["display_name"]).split(", Região")[0]
+    except Exception:
+        pass
+    return f"{lat:.5f}, {lon:.5f}"
+
+
 @st.cache_data(ttl=600)
 def geocode_address(query: str) -> Tuple[float, float, str]:
+    coords = parse_lat_lon(query)
+    if coords is not None:
+        lat, lon = coords
+        return lat, lon, reverse_geocode_coords(lat, lon)
     encoded = urllib.parse.urlencode({"q": query, "format": "json", "limit": 1})
     data = _http_get_json(f"https://nominatim.openstreetmap.org/search?{encoded}")
     if not data:
         raise ValueError(f"Não encontramos esse endereço no mapa: {query}")
     item = data[0]
     return float(item["lat"]), float(item["lon"]), str(item.get("display_name", query))
+
+
+def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
+    """Botão nativo de GPS do navegador (100% sem chave de API) com fallback seguro."""
+    return f"""
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+      <meta charset="utf-8" />
+      <style>
+        html, body {{
+          margin: 0;
+          padding: 0;
+          background: transparent;
+          font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }}
+        .gps-wrap {{
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+        }}
+        .gps-btn {{
+          appearance: none;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          width: 100%;
+          min-height: 40px;
+          padding: 8px 14px;
+          border-radius: 14px;
+          border: 1.5px solid {palette["accent"]};
+          background: {palette["accent_soft"]};
+          color: {palette["accent"]};
+          font-weight: 700;
+          font-size: 13.5px;
+          transition: opacity 0.15s ease;
+        }}
+        .gps-btn:hover {{ opacity: 0.9; }}
+        .gps-status {{
+          width: 100%;
+          font-size: 12px;
+          color: {palette["muted"]};
+          line-height: 1.35;
+          margin-top: 2px;
+        }}
+        .gps-actions {{
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          margin-top: 4px;
+        }}
+        .gps-mini {{
+          display: inline-block;
+          text-decoration: none;
+          cursor: pointer;
+          border: 1px solid {palette["accent"]};
+          background: {palette["surface"]};
+          color: {palette["accent"]};
+          border-radius: 999px;
+          padding: 4px 10px;
+          font-size: 11.5px;
+          font-weight: 700;
+        }}
+      </style>
+    </head>
+    <body>
+      <div class="gps-wrap">
+        <button id="gpsBtn" class="gps-btn" type="button">📍 Usar minha localização atual</button>
+        <div id="gpsStatus" class="gps-status"></div>
+      </div>
+      <script>
+        const btn = document.getElementById('gpsBtn');
+        const statusEl = document.getElementById('gpsStatus');
+
+        function buildTargetUrl(lat, lon, addr) {{
+          let base = '';
+          try {{
+            base = window.top.location.origin + window.top.location.pathname;
+          }} catch (e1) {{
+            try {{
+              base = window.parent.location.origin + window.parent.location.pathname;
+            }} catch (e2) {{
+              if (document.referrer) {{
+                base = document.referrer.split('?')[0];
+              }}
+            }}
+          }}
+          if (!base) return '';
+          const qs = new URLSearchParams({{
+            my_lat: lat.toFixed(6),
+            my_lon: lon.toFixed(6),
+            my_addr: addr
+          }});
+          return base + '?' + qs.toString();
+        }}
+
+        btn.addEventListener('click', () => {{
+          if (!navigator.geolocation) {{
+            statusEl.textContent = 'Seu navegador não suporta localização automática. Digite seu endereço acima.';
+            return;
+          }}
+          btn.disabled = true;
+          btn.textContent = '📡 Localizando você...';
+          statusEl.textContent = 'Permita o acesso à localização no aviso do navegador.';
+
+          navigator.geolocation.getCurrentPosition(
+            async (pos) => {{
+              const lat = pos.coords.latitude;
+              const lon = pos.coords.longitude;
+              let addr = lat.toFixed(5) + ', ' + lon.toFixed(5);
+              try {{
+                const resp = await fetch(
+                  'https://nominatim.openstreetmap.org/reverse?format=jsonv2&accept-language=pt-BR&lat='
+                  + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon)
+                );
+                if (resp.ok) {{
+                  const data = await resp.json();
+                  const a = data.address || {{}};
+                  const road = a.road || a.pedestrian || a.neighbourhood || a.suburb;
+                  const sub = a.suburb || a.neighbourhood;
+                  const city = a.city || a.town || a.municipality || a.state;
+                  const parts = [road, sub !== road ? sub : null, city].filter(Boolean);
+                  if (parts.length > 0) addr = parts.join(', ');
+                }}
+              }} catch (err) {{}}
+
+              const targetUrl = buildTargetUrl(lat, lon, addr);
+              let navigated = false;
+              if (targetUrl) {{
+                try {{
+                  window.top.location.href = targetUrl;
+                  navigated = true;
+                }} catch (e1) {{
+                  try {{
+                    window.parent.location.href = targetUrl;
+                    navigated = true;
+                  }} catch (e2) {{}}
+                }}
+              }}
+
+              btn.disabled = false;
+              btn.textContent = '📍 Localização pronta';
+              if (!navigated) {{
+                const safeAddr = addr.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const applyLink = targetUrl
+                  ? '<a class="gps-mini" href="' + targetUrl + '" target="_top">Aplicar na partida</a>'
+                  : '';
+                statusEl.innerHTML =
+                  'Encontrado: <strong>' + safeAddr + '</strong>' +
+                  '<div class="gps-actions">' + applyLink +
+                  '<button class="gps-mini" id="copyGpsBtn" type="button">Copiar endereço</button></div>';
+                const copyBtn = document.getElementById('copyGpsBtn');
+                if (copyBtn) {{
+                  copyBtn.addEventListener('click', () => {{
+                    navigator.clipboard && navigator.clipboard.writeText(addr);
+                    copyBtn.textContent = 'Copiado ✓';
+                  }});
+                }}
+              }}
+            }},
+            (err) => {{
+              btn.disabled = false;
+              btn.textContent = '📍 Usar minha localização atual';
+              if (err && err.code === 1) {{
+                statusEl.textContent = 'Permissão negada no navegador. Você pode digitar sua rua ou bairro no campo acima.';
+              }} else {{
+                statusEl.textContent = 'Não foi possível obter o GPS agora. Digite seu ponto de partida acima.';
+              }}
+            }},
+            {{ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }}
+          );
+        }});
+      </script>
+    </body>
+    </html>
+    """
 
 
 @st.cache_data(ttl=600)
@@ -405,6 +625,7 @@ def render_leaflet_map(
     hotspots: List[Dict[str, Any]],
     palette: Dict[str, Any],
     show_hotspots: bool,
+    is_gps_origin: bool = False,
 ) -> str:
     routes_js = []
     for i, r in enumerate(osrm_routes):
@@ -512,7 +733,16 @@ def render_leaflet_map(
           iconSize: [32, 32],
           iconAnchor: [16, 16]
         }});
-        L.marker([{origin[0]}, {origin[1]}], {{ icon: pinA }}).addTo(map).bindPopup('<strong>Ponto de partida</strong>');
+        if ({str(is_gps_origin).lower()}) {{
+          L.circleMarker([{origin[0]}, {origin[1]}], {{
+            radius: 18,
+            color: '{palette["route_main"]}',
+            weight: 1.5,
+            fillColor: '{palette["route_main"]}',
+            fillOpacity: 0.18
+          }}).addTo(map);
+        }}
+        L.marker([{origin[0]}, {origin[1]}], {{ icon: pinA }}).addTo(map).bindPopup('<strong>{"Você está aqui (GPS)" if is_gps_origin else "Ponto de partida"}</strong>');
         L.marker([{destination[0]}, {destination[1]}], {{ icon: pinB }}).addTo(map).bindPopup('<strong>Destino</strong>');
 
         const refuges = {json.dumps(refuges)};
@@ -559,6 +789,31 @@ st.session_state.setdefault("pauses_logged", 0)
 st.session_state.setdefault("routes_compared", False)
 st.session_state.setdefault("active_caa_idx", None)
 st.session_state.setdefault("manual_route_idx", None)
+st.session_state.setdefault("custom_orig", "Praça do Marco Zero, Recife, PE")
+st.session_state.setdefault("custom_dest", "Parque da Jaqueira, Recife, PE")
+if "pending_orig" in st.session_state:
+    st.session_state["custom_orig"] = st.session_state.pop("pending_orig")
+if "pending_dest" in st.session_state:
+    st.session_state["custom_dest"] = st.session_state.pop("pending_dest")
+st.session_state.setdefault("last_preset", "Recife: Marco Zero → Parque da Jaqueira")
+
+# Recebe localização real do navegador quando o usuário toca em "Usar minha localização atual"
+_qp = st.query_params
+if "my_lat" in _qp and "my_lon" in _qp:
+    try:
+        _glat = float(_qp["my_lat"])
+        _glon = float(_qp["my_lon"])
+        _gkey = f"{_glat:.5f},{_glon:.5f}"
+        if st.session_state.get("last_gps_applied") != _gkey:
+            _gaddr = str(_qp.get("my_addr", "")).strip() or reverse_geocode_coords(_glat, _glon)
+            st.session_state["custom_orig"] = _gaddr
+            st.session_state["gps_origin_coords"] = (_glat, _glon)
+            st.session_state["gps_origin_label"] = _gaddr
+            st.session_state["last_gps_applied"] = _gkey
+            st.session_state["last_preset"] = "Personalizado"
+            st.toast("Sua localização atual foi colocada como ponto de partida 📍")
+    except (ValueError, TypeError):
+        pass
 
 # ---------------------------------------------------------------------------
 # Barra lateral com visual de aplicativo web moderno
@@ -576,32 +831,7 @@ with st.sidebar:
         """
     )
 
-    st.markdown('<div class="qr-side-step">1. Para onde vamos?</div>', unsafe_allow_html=True)
-    preset_choice = st.selectbox(
-        "Trajetos prontos para testar",
-        options=["Personalizado"] + list(PRESET_TRIPS.keys()),
-        index=1,
-    )
-    if preset_choice != "Personalizado" and st.session_state.get("last_preset") != preset_choice:
-        p_orig, p_dest = PRESET_TRIPS[preset_choice]
-        st.session_state["custom_orig"] = p_orig
-        st.session_state["custom_dest"] = p_dest
-        st.session_state["last_preset"] = preset_choice
-    else:
-        st.session_state.setdefault("custom_orig", "Praça do Marco Zero, Recife, PE")
-        st.session_state.setdefault("custom_dest", "Parque da Jaqueira, Recife, PE")
-
-    origin_text = st.text_input("De onde você sai", value=st.session_state["custom_orig"])
-    dest_text = st.text_input("Para onde você vai", value=st.session_state["custom_dest"])
-    st.session_state["custom_orig"] = origin_text
-    st.session_state["custom_dest"] = dest_text
-
-    if st.button("⇅ Trocar partida e destino", use_container_width=True):
-        st.session_state["custom_orig"], st.session_state["custom_dest"] = dest_text, origin_text
-        st.session_state["last_preset"] = "Personalizado"
-        st.rerun()
-
-    st.markdown('<div class="qr-side-step">2. Como você está agora?</div>', unsafe_allow_html=True)
+    st.markdown('<div class="qr-side-step">1. Como você está agora?</div>', unsafe_allow_html=True)
     emotion_keys = list(EMOTIONAL_STATES.keys())
     emotion_key = st.radio(
         "Estado emocional ou sobrecarga",
@@ -613,7 +843,7 @@ with st.sidebar:
     emo_info = EMOTIONAL_STATES[emotion_key]
     st.caption(emo_info.short_desc)
 
-    st.markdown('<div class="qr-side-step">3. O que ajuda mais hoje?</div>', unsafe_allow_html=True)
+    st.markdown('<div class="qr-side-step">2. O que ajuda mais hoje?</div>', unsafe_allow_html=True)
     profile_name = st.radio(
         "Escolha um perfil rápido",
         options=list(SENSORY_PROFILES.keys()),
@@ -629,9 +859,7 @@ with st.sidebar:
         s_glare = st.slider("Evitar sol forte / claridade", 0, 10, min(10, def_glare + emo_info.glare_bonus), key=f"glare_{profile_name}_{emotion_key}")
         s_dist = st.slider("Chegar mais rápido", 0, 10, def_dist, key=f"dist_{profile_name}_{emotion_key}")
 
-    calc_btn = st.button("Encontrar caminho tranquilo", type="primary", use_container_width=True)
-
-    st.markdown('<div class="qr-side-step">4. Conforto da tela</div>', unsafe_allow_html=True)
+    st.markdown('<div class="qr-side-step">3. Conforto da tela</div>', unsafe_allow_html=True)
     theme_name = st.selectbox(
         "Visual da tela",
         options=list(THEMES.keys()),
@@ -889,6 +1117,28 @@ _render_html(
         font-weight: 700;
       }}
 
+      .qr-route-card {{
+        background: {palette["surface"]};
+        border: 1.5px solid {palette["border"]};
+        border-radius: 22px;
+        padding: 1.05rem 1.25rem 0.9rem 1.25rem;
+        margin-bottom: 1.05rem;
+        box-shadow: {palette["shadow"]};
+      }}
+      .qr-route-card-head {{
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.65rem;
+      }}
+      .qr-route-card-title {{
+        font-family: "Plus Jakarta Sans", sans-serif;
+        font-size: 1rem;
+        font-weight: 800;
+        color: {palette["text"]};
+      }}
       .qr-context-grid {{
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1297,6 +1547,125 @@ _render_html(
     """
 )
 
+state = st.session_state.get("qrota_state")
+# Calcula progresso da gamificação gentil (Gotinhas de Calma e Selos)
+checklist_items = build_pre_walk_checklist(state["weather"]) if state else ()
+checklist_done = sum(1 for k, _ in checklist_items if st.session_state.get(k, False))
+journey = compute_calm_journey(
+    walks_logged=int(st.session_state.get("walks_logged", 0)),
+    pauses_logged=int(st.session_state.get("pauses_logged", 0)),
+    checklist_done=checklist_done,
+    checklist_total=len(checklist_items),
+    emotion_checked=(emotion_key != "calmo"),
+    routes_compared=bool(st.session_state.get("routes_compared", False)),
+)
+
+# ---------------------------------------------------------------------------
+# Cabeçalho editorial web com atmosfera sazonal, festiva e jornada calma
+# ---------------------------------------------------------------------------
+live_status_text = "Dados ao vivo" if (state and state["weather"].is_live) else "Mapa real conectado"
+season_pill = (
+    f'<div class="qr-season-pill">{season_info.icon} {html.escape(season_info.name)}</div>'
+    if not focus_mode
+    else ""
+)
+festival_pill = (
+    f'<div class="qr-season-pill">{html.escape(festival_info.badge_text)}</div>'
+    if (not focus_mode and festival_info.key != "nenhuma" and festival_info.badge_text)
+    else ""
+)
+journey_pill = (
+    f'<div class="qr-season-pill">💧 {journey.drops} • {html.escape(journey.level_name)}</div>'
+    if not focus_mode
+    else ""
+)
+
+_render_html(
+    f"""
+    <div class="qr-hero-header">
+      <div>
+        <h1 class="qr-brand-title">Seu caminho mais tranquilo</h1>
+        <p class="qr-brand-sub">Mapa real, clima, sol, qualidade do ar, estação e seu estado de agora trabalhando juntos para você caminhar com leveza.</p>
+      </div>
+      <div class="qr-pill-group">
+        {journey_pill}
+        {season_pill}
+        {festival_pill}
+        <div class="qr-live-pill">● {html.escape(live_status_text)}</div>
+      </div>
+    </div>
+    """
+)
+
+# ---------------------------------------------------------------------------
+# Barra principal de trajeto (visível direto na tela no celular e no computador)
+# ---------------------------------------------------------------------------
+gps_active = (
+    st.session_state.get("gps_origin_coords") is not None
+    and st.session_state.get("custom_orig") == st.session_state.get("gps_origin_label")
+)
+gps_badge_html = (
+    '<span class="qr-tag qr-tag-best">📍 Usando sua localização atual</span>'
+    if gps_active
+    else f'<span style="font-size:0.82rem; color:{palette["muted"]};">Digite os endereços ou ative sua localização</span>'
+)
+_render_html(
+    f"""
+    <div class="qr-route-card">
+      <div class="qr-route-card-head">
+        <div class="qr-route-card-title">🧭 Para onde vamos agora?</div>
+        {gps_badge_html}
+      </div>
+    </div>
+    """
+)
+
+preset_options = ["Personalizado"] + list(PRESET_TRIPS.keys())
+cur_preset = st.session_state.get("last_preset", "Personalizado")
+preset_idx = preset_options.index(cur_preset) if cur_preset in preset_options else 0
+
+row_in1, row_in2, row_in3 = st.columns([1.35, 1.35, 0.9], gap="small")
+with row_in1:
+    origin_text = st.text_input(
+        "📍 De onde você sai",
+        placeholder="Ex.: Minha rua, bairro ou ponto de referência",
+        key="custom_orig",
+    )
+with row_in2:
+    dest_text = st.text_input(
+        "🏁 Para onde você vai",
+        placeholder="Ex.: Parque, trabalho, escola ou endereço",
+        key="custom_dest",
+    )
+with row_in3:
+    st.markdown('<div style="height:1.72rem;"></div>', unsafe_allow_html=True)
+    calc_btn = st.button("Encontrar caminho", type="primary", use_container_width=True)
+
+act_gps, act_swap, act_preset = st.columns([1.25, 0.85, 1.5], gap="small")
+with act_gps:
+    components.html(_gps_locator_component_html(palette), height=76)
+with act_swap:
+    if st.button("⇅ Trocar partida e destino", use_container_width=True):
+        st.session_state["pending_orig"] = dest_text
+        st.session_state["pending_dest"] = origin_text
+        st.session_state["last_preset"] = "Personalizado"
+        st.session_state["gps_origin_coords"] = None
+        st.rerun()
+with act_preset:
+    preset_choice = st.selectbox(
+        "Trajetos prontos para testar",
+        options=preset_options,
+        index=preset_idx,
+        label_visibility="collapsed",
+    )
+    if preset_choice != "Personalizado" and st.session_state.get("last_preset") != preset_choice:
+        p_orig, p_dest = PRESET_TRIPS[preset_choice]
+        st.session_state["pending_orig"] = p_orig
+        st.session_state["pending_dest"] = p_dest
+        st.session_state["last_preset"] = preset_choice
+        st.session_state["gps_origin_coords"] = None
+        st.rerun()
+
 # Motor inteligente de otimização atua nos bastidores sem expor termos técnicos
 qaoa_layers = 2
 total_w = max(1, s_noise + s_crowd + s_glare + s_dist)
@@ -1311,7 +1680,11 @@ current_query_key = ("v5", origin_text, dest_text, s_noise, s_crowd, s_glare, s_
 if calc_btn or st.session_state.get("qrota_key") != current_query_key:
     try:
         with st.spinner("Consultando mapa, clima, ar e trânsito agora..."):
-            orig_lat, orig_lon, orig_name = geocode_address(origin_text)
+            if gps_active and st.session_state.get("gps_origin_coords"):
+                orig_lat, orig_lon = st.session_state["gps_origin_coords"]
+                orig_name = origin_text
+            else:
+                orig_lat, orig_lon, orig_name = geocode_address(origin_text)
             dest_lat, dest_lon, dest_name = geocode_address(dest_text)
             osrm_routes = fetch_osrm_routes((orig_lat, orig_lon), (dest_lat, dest_lon))
             refuges, hotspots = fetch_corridor_elements((orig_lat, orig_lon), (dest_lat, dest_lon))
@@ -1411,55 +1784,17 @@ if calc_btn or st.session_state.get("qrota_key") != current_query_key:
         )
 
 state = st.session_state.get("qrota_state")
-
-# Calcula progresso da gamificação gentil (Gotinhas de Calma e Selos)
-checklist_items = build_pre_walk_checklist(state["weather"]) if state else ()
-checklist_done = sum(1 for k, _ in checklist_items if st.session_state.get(k, False))
-journey = compute_calm_journey(
-    walks_logged=int(st.session_state.get("walks_logged", 0)),
-    pauses_logged=int(st.session_state.get("pauses_logged", 0)),
-    checklist_done=checklist_done,
-    checklist_total=len(checklist_items),
-    emotion_checked=(emotion_key != "calmo"),
-    routes_compared=bool(st.session_state.get("routes_compared", False)),
-)
-
-# ---------------------------------------------------------------------------
-# Cabeçalho editorial web com atmosfera sazonal, festiva e jornada calma
-# ---------------------------------------------------------------------------
-live_status_text = "Dados ao vivo" if (state and state["weather"].is_live) else "Mapa real conectado"
-season_pill = (
-    f'<div class="qr-season-pill">{season_info.icon} {html.escape(season_info.name)}</div>'
-    if not focus_mode
-    else ""
-)
-festival_pill = (
-    f'<div class="qr-season-pill">{html.escape(festival_info.badge_text)}</div>'
-    if (not focus_mode and festival_info.key != "nenhuma" and festival_info.badge_text)
-    else ""
-)
-journey_pill = (
-    f'<div class="qr-season-pill">💧 {journey.drops} • {html.escape(journey.level_name)}</div>'
-    if not focus_mode
-    else ""
-)
-
-_render_html(
-    f"""
-    <div class="qr-hero-header">
-      <div>
-        <h1 class="qr-brand-title">Seu caminho mais tranquilo</h1>
-        <p class="qr-brand-sub">Mapa real, clima, sol, qualidade do ar, estação e seu estado de agora trabalhando juntos para você caminhar com leveza.</p>
-      </div>
-      <div class="qr-pill-group">
-        {journey_pill}
-        {season_pill}
-        {festival_pill}
-        <div class="qr-live-pill">● {html.escape(live_status_text)}</div>
-      </div>
-    </div>
-    """
-)
+if state and not checklist_items:
+    checklist_items = build_pre_walk_checklist(state["weather"])
+    checklist_done = sum(1 for k, _ in checklist_items if st.session_state.get(k, False))
+    journey = compute_calm_journey(
+        walks_logged=int(st.session_state.get("walks_logged", 0)),
+        pauses_logged=int(st.session_state.get("pauses_logged", 0)),
+        checklist_done=checklist_done,
+        checklist_total=len(checklist_items),
+        emotion_checked=(emotion_key != "calmo"),
+        routes_compared=bool(st.session_state.get("routes_compared", False)),
+    )
 
 if state:
     weather: RealtimeWeather = state["weather"]
@@ -1532,6 +1867,7 @@ if state:
             state["hotspots"],
             palette,
             show_hotspots=not focus_mode,
+            is_gps_origin=gps_active,
         )
         components.html(map_html, height=475)
 
