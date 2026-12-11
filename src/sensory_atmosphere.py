@@ -165,9 +165,9 @@ EMOTIONAL_STATES: Dict[str, EmotionalStateInfo] = {
         key="calmo",
         label="😌 Calmo(a)",
         short_desc="Energia boa e confortável para caminhar no seu ritmo.",
-        cloud_grad_start="#E6F5F1",
-        cloud_grad_end="#CBE9E1",
-        cloud_stroke="#2F7A6F",
+        cloud_grad_start="#EAF6F0",
+        cloud_grad_end="#D1EAE0",
+        cloud_stroke="#1A5E4E",
         cheek_color="#F0A8A0",
         noise_bonus=0,
         crowd_bonus=0,
@@ -285,7 +285,7 @@ def build_cloud_mascot_state(
         shape = "abafador"
     elif profile_name == "Menos multidão":
         shape = "abrigo"
-    elif profile_name == "Menos sol e luz":
+    elif profile_name in ("Menos sol e luz", "Mais sombra"):
         shape = "solar"
     elif profile_name == "Chegar mais rápido":
         shape = "brisa"
@@ -299,7 +299,7 @@ def build_cloud_mascot_state(
         accessory = "gotinhas"
     elif not weather.is_day:
         accessory = "lua"
-    elif profile_name == "Menos sol e luz" or strong_sun:
+    elif profile_name in ("Menos sol e luz", "Mais sombra") or strong_sun:
         accessory = "oculos"
     elif profile_name == "Menos multidão":
         accessory = "bussola"

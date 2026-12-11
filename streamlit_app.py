@@ -85,7 +85,8 @@ SENSORY_PROFILES: Dict[str, Tuple[int, int, int, int, str]] = {
     "Equilibrado": (8, 7, 5, 3, "Bom equilíbrio entre calma, sombra e tempo caminhando."),
     "Mais silêncio": (10, 6, 4, 2, "Dá preferência a ruas calmas e longe de avenidas barulhentas."),
     "Menos multidão": (6, 10, 4, 2, "Evita paradas cheias, cruzamentos agitados e muito movimento."),
-    "Menos sol e luz": (5, 5, 10, 2, "Valoriza áreas com árvores, praças e menos claridade forte."),
+    "Mais sombra": (7, 6, 9, 2, "Prioriza ruas arborizadas, praças e trechos com mais sombra."),
+    "Menos sol e luz": (5, 5, 10, 2, "Reduz exposição à claridade intensa e reflexo de avenidas abertas."),
     "Chegar mais rápido": (4, 4, 3, 9, "Mantém o trajeto mais direto sem abrir mão do básico de conforto."),
 }
 
@@ -98,27 +99,29 @@ CAA_QUICK_CARDS = [
 # Paletas editoriais calmas mesclando os 4 visuais (mapa OpenStreetMap aberto, 100% sem API key)
 THEMES = {
     "Jardim & Brisa": {
-        "bg": "#F5F6F1",
-        "bg_grad": "radial-gradient(circle at 12% 0%, #E7F2EC 0%, #F5F6F1 48%, #F4F5F7 100%)",
-        "sidebar_bg": "#FAFBF8",
+        "bg": "#FAF8F5",
+        "bg_grad": "none",
+        "sidebar_bg": "#DCE6DD",
         "surface": "#FFFFFF",
-        "surface_soft": "#EDF3EF",
-        "border": "#DCE6E0",
-        "text": "#162A2C",
-        "muted": "#526A6D",
-        "accent": "#1F6E65",
-        "accent_2": "#358F7E",
-        "accent_soft": "#E2F2EE",
-        "warn": "#B5622A",
-        "warn_soft": "#FBF1E6",
-        "good": "#22784B",
-        "good_soft": "#E6F4EC",
-        "shadow": "0 12px 32px rgba(22, 42, 44, 0.06)",
-        "shadow_sm": "0 4px 14px rgba(22, 42, 44, 0.04)",
+        "surface_soft": "#F1F5F2",
+        "travel_bg": "#E1EAE2",
+        "border": "#D2DDD4",
+        "text": "#1E2B25",
+        "muted": "#53655C",
+        "accent": "#1A5E4E",
+        "accent_2": "#247360",
+        "eucalyptus": "#82B399",
+        "accent_soft": "#E4F0EA",
+        "warn": "#D98C40",
+        "warn_soft": "#FBF2E6",
+        "good": "#1A5E4E",
+        "good_soft": "#E4F0EA",
+        "shadow": "0 8px 24px rgba(30, 43, 37, 0.05)",
+        "shadow_sm": "0 2px 10px rgba(30, 43, 37, 0.03)",
         "map_tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        "map_filter": "saturate(0.72) brightness(1.03) contrast(0.95)",
-        "route_main": "#1F6E65",
-        "route_alt": "#C47443",
+        "map_filter": "saturate(0.76) brightness(1.02) contrast(0.95)",
+        "route_main": "#1A5E4E",
+        "route_alt": "#D98C40",
         "is_dark": False,
     },
     "Refúgio Pastel": {
@@ -270,7 +273,7 @@ def _gps_locator_component_html(palette: Dict[str, Any]) -> str:
           margin: 0;
           padding: 0;
           background: transparent;
-          font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }}
         .gps-wrap {{
           display: flex;
@@ -534,27 +537,47 @@ def cached_realtime_weather(lat_r: float, lon_r: float) -> RealtimeWeather:
     return fetch_realtime_weather(lat_r, lon_r)
 
 
+def _qrota_logo_svg(palette: Dict[str, Any]) -> str:
+    """Logotipo oficial do QRota: nuvem calma com caminho sinuoso interno."""
+    stroke = palette["accent"]
+    fill_soft = palette.get("eucalyptus", palette["accent_2"])
+    bg_cloud = palette["surface"] if not palette["is_dark"] else palette["surface_soft"]
+    return (
+        '<svg width="46" height="36" viewBox="0 0 88 66" fill="none" role="img" aria-label="Logo QRota">'
+        f'<path d="M21 56 C11 56 5 49 7 40 C8 32 14 27 22 27 C26 14 38 7 51 9 '
+        f'C63 11 72 19 74 30 C81 31 85 38 84 46 C83 52 77 56 69 56 Z" '
+        f'fill="{fill_soft}" fill-opacity="0.32" stroke="{stroke}" stroke-width="4.2" stroke-linejoin="round"/>'
+        f'<path d="M24 55 C28 45 48 45 45 36 C42 29 53 23 60 22" '
+        f'stroke="{stroke}" stroke-width="6.5" stroke-linecap="round" fill="none"/>'
+        f'<path d="M24 55 C28 45 48 45 45 36 C42 29 53 23 60 22" '
+        f'stroke="{bg_cloud}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="4 4" fill="none"/>'
+        "</svg>"
+    )
+
+
 def _comfort_ring_svg(score: int, palette: Dict[str, Any]) -> str:
     """Anel circular estilo app web moderno para o índice de conforto."""
     pct = max(0, min(100, int(score)))
-    radius = 28
+    radius = 30
     circ = 2 * 3.14159265 * radius
     dash = circ * (pct / 100.0)
-    ring_color = palette["good"] if pct >= 65 else (palette["warn"] if pct < 48 else palette["accent"])
+    calm_ring = palette.get("eucalyptus", palette["accent"])
+    ring_color = calm_ring if pct >= 50 else palette["warn"]
     return (
-        f'<svg width="74" height="74" viewBox="0 0 74 74" role="img" aria-label="Conforto {pct} de 100">'
-        f'<circle cx="37" cy="37" r="{radius}" fill="none" stroke="{palette["surface_soft"]}" stroke-width="7"/>'
-        f'<circle cx="37" cy="37" r="{radius}" fill="none" stroke="{ring_color}" stroke-width="7" '
-        f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {circ:.1f}" transform="rotate(-90 37 37)"/>'
-        f'<text x="37" y="36" text-anchor="middle" font-size="16" font-weight="800" fill="{palette["text"]}">{pct}</text>'
-        f'<text x="37" y="49" text-anchor="middle" font-size="9.5" font-weight="600" fill="{palette["muted"]}">de 100</text>'
+        f'<svg width="78" height="78" viewBox="0 0 78 78" role="img" aria-label="Conforto {pct} de 100">'
+        f'<circle cx="39" cy="39" r="{radius}" fill="none" stroke="{palette["surface_soft"]}" stroke-width="6.5"/>'
+        f'<circle cx="39" cy="39" r="{radius}" fill="none" stroke="{ring_color}" stroke-width="6.5" '
+        f'stroke-linecap="round" stroke-dasharray="{dash:.1f} {circ:.1f}" transform="rotate(-90 39 39)"/>'
+        f'<text x="39" y="37" text-anchor="middle" font-family="Lexend, sans-serif" font-size="13.5" font-weight="700" fill="{palette["text"]}">{pct} <tspan font-size="9.5" font-weight="500" fill="{palette["muted"]}">/ 100</tspan></text>'
+        f'<text x="39" y="50" text-anchor="middle" font-family="Lexend, sans-serif" font-size="9.2" font-weight="500" fill="{palette["muted"]}">Conforto</text>'
         f"</svg>"
     )
 
 
 def _meter_html(label: str, value_text: str, ratio_0_1: float, palette: Dict[str, Any]) -> str:
     pct = int(round(max(8.0, min(100.0, ratio_0_1 * 100.0))))
-    bar_color = palette["good"] if ratio_0_1 <= 0.38 else (palette["warn"] if ratio_0_1 >= 0.68 else palette["accent"])
+    euc = palette.get("eucalyptus", palette["accent"])
+    bar_color = euc if ratio_0_1 < 0.68 else palette["warn"]
     return (
         f'<div class="qr-meter">'
         f'<div class="qr-meter-head"><span>{html.escape(label)}</span><strong>{html.escape(value_text)}</strong></div>'
@@ -598,13 +621,15 @@ def _floating_cloud_mascot_html(cloud: CloudMascotState, calm_still: bool) -> st
         if calm_still
         else f"animation: ninoFloat {cloud.breathing_seconds:.1f}s ease-in-out infinite;"
     )
-    svg_markup = render_cloud_mascot_svg(cloud, size=62)
+    svg_markup = render_cloud_mascot_svg(cloud, size=68)
+    short_mood = cloud.mood_label.split("•")[1].strip() if "•" in cloud.mood_label else "Calmo"
+    short_mood = short_mood.replace("(a)", "")
     return f"""
     <div class="nino-dock" aria-label="Assistente visual Nuvem Nino">
       <details class="nino-details">
-        <summary class="nino-trigger" style="{anim_style} border-color:{cloud.stroke};" title="Toque para abrir ou fechar a dica do Nino">
+        <summary class="nino-trigger" style="{anim_style}" title="Toque para abrir ou fechar a dica do Nino">
           {svg_markup}
-          <span class="nino-pill-tag" style="color:{cloud.stroke};">Nino</span>
+          <span class="nino-pill-tag">Nino • {html.escape(short_mood)}</span>
         </summary>
         <div class="nino-bubble" style="border-color:{cloud.stroke};">
           <div class="nino-bubble-title" style="color:{cloud.stroke};">☁️ {html.escape(cloud.mood_label)}</div>
@@ -660,7 +685,7 @@ def render_leaflet_map(
           padding: 0;
           border-radius: 22px;
           background: {palette["surface_soft"]};
-          font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         }}
         .leaflet-tile-pane {{
           filter: {palette.get("map_filter", "none")};
@@ -819,10 +844,11 @@ if "my_lat" in _qp and "my_lon" in _qp:
 # Barra lateral com visual de aplicativo web moderno
 # ---------------------------------------------------------------------------
 with st.sidebar:
+    _side_pal = THEMES[st.session_state.get("theme_choice", "Jardim & Brisa")]
     _render_html(
-        """
+        f"""
         <div class="qr-side-brand">
-          <div class="qr-side-logo">☁️</div>
+          <div class="qr-side-logo">{_qrota_logo_svg(_side_pal)}</div>
           <div>
             <div class="qr-side-title">QRota</div>
             <div class="qr-side-sub">Caminhos calmos no seu ritmo</div>
@@ -864,6 +890,7 @@ with st.sidebar:
         "Visual da tela",
         options=list(THEMES.keys()),
         index=0,
+        key="theme_choice",
     )
     large_font = st.toggle("Letra maior (118%)", value=False)
     focus_mode = st.toggle("Modo Foco (menos detalhes e animações)", value=False)
@@ -909,7 +936,7 @@ breath_anim = "none" if focus_mode else "breathCircle 12s ease-in-out infinite"
 _render_html(
     f"""
     <style>
-      @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap');
 
       #MainMenu, footer, [data-testid="stToolbar"] {{ visibility: hidden; }}
       header[data-testid="stHeader"] {{ background: transparent; }}
@@ -918,11 +945,11 @@ _render_html(
         background-color: {palette["bg"]};
         background-image: {palette["bg_grad"]};
         color: {palette["text"]};
-        font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         font-size: {font_px};
       }}
       h1, h2, h3, h4, .qr-brand-title, .qr-hero-time, .qr-side-title {{
-        font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-family: "Lexend", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       }}
 
       section[data-testid="stSidebar"] {{
@@ -938,29 +965,23 @@ _render_html(
       .qr-side-brand {{
         display: flex;
         align-items: center;
-        gap: 0.72rem;
-        padding: 0.75rem 0.9rem;
-        background: {palette["surface"]};
-        border: 1px solid {palette["border"]};
-        border-radius: 18px;
-        box-shadow: {palette["shadow_sm"]};
-        margin-bottom: 1.05rem;
+        gap: 0.65rem;
+        padding: 0.25rem 0.1rem 0.85rem 0.1rem;
+        margin-bottom: 0.55rem;
+        border-bottom: 1px solid {palette["border"]};
       }}
       .qr-side-logo {{
-        width: 40px;
-        height: 40px;
-        border-radius: 13px;
-        background: {palette["accent_soft"]};
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.3rem;
+        flex-shrink: 0;
       }}
       .qr-side-title {{
-        font-size: 1.15rem;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        line-height: 1.1;
+        font-size: 1.42rem;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        color: {palette["accent"]} !important;
+        line-height: 1.08;
       }}
       .qr-side-sub {{
         font-size: 0.78rem;
@@ -968,7 +989,7 @@ _render_html(
         margin-top: 2px;
       }}
       .qr-side-step {{
-        font-family: "Plus Jakarta Sans", sans-serif;
+        font-family: "Lexend", sans-serif;
         font-size: 0.8rem;
         font-weight: 800;
         text-transform: uppercase;
@@ -1008,7 +1029,7 @@ _render_html(
       }}
       .stButton > button {{
         border-radius: 14px !important;
-        font-family: "Plus Jakarta Sans", sans-serif !important;
+        font-family: "Lexend", sans-serif !important;
         font-weight: 700 !important;
         border: 1.5px solid {palette["border"]} !important;
       }}
@@ -1027,25 +1048,27 @@ _render_html(
       }}
 
       .stTabs [data-baseweb="tab-list"] {{
-        gap: 0.4rem;
-        background: {palette["surface"]};
-        border: 1px solid {palette["border"]};
-        border-radius: 16px;
-        padding: 0.35rem;
-        box-shadow: {palette["shadow_sm"]};
+        gap: 1.25rem;
+        background: transparent;
+        border-bottom: 1.5px solid {palette["border"]};
+        padding: 0 0.2rem;
       }}
       .stTabs [data-baseweb="tab"] {{
-        border-radius: 12px !important;
-        padding: 0.48rem 0.92rem !important;
-        font-family: "Plus Jakarta Sans", sans-serif !important;
-        font-weight: 700 !important;
-        font-size: 0.88rem !important;
+        background: transparent !important;
+        border-radius: 0 !important;
+        padding: 0.55rem 0.15rem !important;
+        font-family: "Lexend", sans-serif !important;
+        font-weight: 500 !important;
+        font-size: 0.92rem !important;
         color: {palette["muted"]} !important;
         border: none !important;
+        border-bottom: 2.5px solid transparent !important;
       }}
       .stTabs [aria-selected="true"] {{
-        background: {palette["accent_soft"]} !important;
+        background: transparent !important;
         color: {palette["accent"]} !important;
+        font-weight: 700 !important;
+        border-bottom: 2.5px solid {palette["accent"]} !important;
       }}
       .stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {{
         display: none !important;
@@ -1058,18 +1081,35 @@ _render_html(
       }}
 
       .qr-hero-header {{
-        background: {hero_banner_bg};
-        border: 1.5px solid {palette["border"]};
-        border-top: 4px solid {seasonal_strip_color};
-        border-radius: 24px;
-        padding: 1.35rem 1.6rem;
-        margin-bottom: 1.1rem;
-        box-shadow: {palette["shadow"]};
+        padding: 0.15rem 0 0.75rem 0;
+        margin-bottom: 0.25rem;
+      }}
+      .qr-ctx-pill-row {{
         display: flex;
         flex-wrap: wrap;
-        justify-content: space-between;
+        gap: 0.5rem;
         align-items: center;
-        gap: 1rem;
+        margin: 0.75rem 0 0.9rem 0;
+      }}
+      .qr-ctx-pill {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.38rem;
+        background: {palette["surface"]};
+        color: {palette["text"]};
+        border: 1px solid {palette["border"]};
+        border-radius: 999px;
+        padding: 0.34rem 0.85rem;
+        font-size: 0.82rem;
+        font-weight: 500;
+        box-shadow: {palette["shadow_sm"]};
+      }}
+      div[data-testid="stVerticalBlockBorderWrapper"]:has(.qr-travel-anchor) {{
+        background: {palette.get("travel_bg", palette["surface_soft"])} !important;
+        border: 1.2px solid {palette["border"]} !important;
+        border-radius: 20px !important;
+        padding: 0.95rem 1.15rem 0.7rem 1.15rem !important;
+        margin-bottom: 1.15rem !important;
       }}
       .qr-brand-title {{
         margin: 0;
@@ -1134,7 +1174,7 @@ _render_html(
         margin-bottom: 0.65rem;
       }}
       .qr-route-card-title {{
-        font-family: "Plus Jakarta Sans", sans-serif;
+        font-family: "Lexend", sans-serif;
         font-size: 1rem;
         font-weight: 800;
         color: {palette["text"]};
@@ -1178,7 +1218,7 @@ _render_html(
         margin-bottom: 0.2rem;
       }}
       .qr-ctx-main {{
-        font-family: "Plus Jakarta Sans", sans-serif;
+        font-family: "Lexend", sans-serif;
         font-size: 1.06rem;
         font-weight: 800;
         color: {palette["text"]};
@@ -1499,13 +1539,14 @@ _render_html(
         list-style: none;
         cursor: pointer;
         display: inline-flex;
+        flex-direction: column;
         align-items: center;
-        gap: 6px;
+        gap: 2px;
         background: {palette["surface"]};
-        border: 2px solid {palette["accent"]};
-        border-radius: 999px;
-        padding: 5px 14px 5px 8px;
-        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+        border: 1.5px solid {palette["border"]};
+        border-radius: 20px;
+        padding: 8px 14px 9px 14px;
+        box-shadow: 0 10px 26px rgba(30, 43, 37, 0.12);
         user-select: none;
       }}
       .nino-trigger::-webkit-details-marker {{ display: none; }}
@@ -1513,9 +1554,10 @@ _render_html(
         .nino-trigger, .qr-breath-orb {{ animation: none !important; }}
       }}
       .nino-pill-tag {{
-        font-family: "Plus Jakarta Sans", sans-serif;
-        font-weight: 800;
-        font-size: 0.88rem;
+        font-family: "Lexend", sans-serif;
+        font-weight: 600;
+        font-size: 0.78rem;
+        color: {palette["text"]};
       }}
       .nino-bubble {{
         max-width: min(315px, calc(100vw - 36px));
@@ -1528,7 +1570,7 @@ _render_html(
         box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
       }}
       .nino-bubble-title {{
-        font-family: "Plus Jakarta Sans", sans-serif;
+        font-family: "Lexend", sans-serif;
         font-weight: 800;
         font-size: 0.84rem;
         margin-bottom: 0.32rem;
@@ -1563,19 +1605,24 @@ journey = compute_calm_journey(
 # ---------------------------------------------------------------------------
 # Cabeçalho editorial web com atmosfera sazonal, festiva e jornada calma
 # ---------------------------------------------------------------------------
-live_status_text = "Dados ao vivo" if (state and state["weather"].is_live) else "Mapa real conectado"
-season_pill = (
-    f'<div class="qr-season-pill">{season_info.icon} {html.escape(season_info.name)}</div>'
-    if not focus_mode
-    else ""
-)
-festival_pill = (
-    f'<div class="qr-season-pill">{html.escape(festival_info.badge_text)}</div>'
+_weather_pill = ""
+_light_pill = ""
+_traffic_pill = ""
+if state:
+    _w = state["weather"]
+    _t = state["traffic"]
+    _weather_pill = f'<span class="qr-ctx-pill">{_w.condition_icon} {_w.temperature_c:.0f}°C • {html.escape(_w.condition_label)}</span>'
+    _light_pill = f'<span class="qr-ctx-pill">☀️ {html.escape(_t.light_label)}</span>'
+    _traffic_pill = f'<span class="qr-ctx-pill">🚶 {html.escape(_t.label)}</span>'
+
+_season_chip = f'<span class="qr-ctx-pill">{season_info.icon} {html.escape(season_info.name)}</span>' if not focus_mode else ""
+_festival_chip = (
+    f'<span class="qr-ctx-pill">{html.escape(festival_info.badge_text)}</span>'
     if (not focus_mode and festival_info.key != "nenhuma" and festival_info.badge_text)
     else ""
 )
-journey_pill = (
-    f'<div class="qr-season-pill">💧 {journey.drops} • {html.escape(journey.level_name)}</div>'
+_journey_chip = (
+    f'<span class="qr-ctx-pill">💧 {journey.drops} • {html.escape(journey.level_name)}</span>'
     if not focus_mode
     else ""
 )
@@ -1583,88 +1630,74 @@ journey_pill = (
 _render_html(
     f"""
     <div class="qr-hero-header">
-      <div>
-        <h1 class="qr-brand-title">Seu caminho mais tranquilo</h1>
-        <p class="qr-brand-sub">Mapa real, clima, sol, qualidade do ar, estação e seu estado de agora trabalhando juntos para você caminhar com leveza.</p>
-      </div>
-      <div class="qr-pill-group">
-        {journey_pill}
-        {season_pill}
-        {festival_pill}
-        <div class="qr-live-pill">● {html.escape(live_status_text)}</div>
+      <h1 class="qr-brand-title">Seu caminho mais tranquilo</h1>
+      <p class="qr-brand-sub">Mapa real, clima, sol, qualidade do ar, estação e seu estado de agora trabalhando juntos para você caminhar com leveza.</p>
+      <div class="qr-ctx-pill-row">
+        {_weather_pill}
+        {_light_pill}
+        {_traffic_pill}
+        {_season_chip}
+        {_festival_chip}
+        {_journey_chip}
       </div>
     </div>
     """
 )
 
 # ---------------------------------------------------------------------------
-# Barra principal de trajeto (visível direto na tela no celular e no computador)
+# Barra principal de trajeto em cartão Névoa Sálvia (visível no celular e desktop)
 # ---------------------------------------------------------------------------
 gps_active = (
     st.session_state.get("gps_origin_coords") is not None
     and st.session_state.get("custom_orig") == st.session_state.get("gps_origin_label")
 )
-gps_badge_html = (
-    '<span class="qr-tag qr-tag-best">📍 Usando sua localização atual</span>'
-    if gps_active
-    else f'<span style="font-size:0.82rem; color:{palette["muted"]};">Digite os endereços ou ative sua localização</span>'
-)
-_render_html(
-    f"""
-    <div class="qr-route-card">
-      <div class="qr-route-card-head">
-        <div class="qr-route-card-title">🧭 Para onde vamos agora?</div>
-        {gps_badge_html}
-      </div>
-    </div>
-    """
-)
-
 preset_options = ["Personalizado"] + list(PRESET_TRIPS.keys())
 cur_preset = st.session_state.get("last_preset", "Personalizado")
 preset_idx = preset_options.index(cur_preset) if cur_preset in preset_options else 0
 
-row_in1, row_in2, row_in3 = st.columns([1.35, 1.35, 0.9], gap="small")
-with row_in1:
-    origin_text = st.text_input(
-        "📍 De onde você sai",
-        placeholder="Ex.: Minha rua, bairro ou ponto de referência",
-        key="custom_orig",
-    )
-with row_in2:
-    dest_text = st.text_input(
-        "🏁 Para onde você vai",
-        placeholder="Ex.: Parque, trabalho, escola ou endereço",
-        key="custom_dest",
-    )
-with row_in3:
-    st.markdown('<div style="height:1.72rem;"></div>', unsafe_allow_html=True)
-    calc_btn = st.button("Encontrar caminho", type="primary", use_container_width=True)
+with st.container(border=True):
+    st.markdown('<span class="qr-travel-anchor"></span>', unsafe_allow_html=True)
+    row_in1, row_in2, row_in3 = st.columns([1.35, 1.35, 0.85], gap="small")
+    with row_in1:
+        origin_text = st.text_input(
+            "📍 De onde você sai:",
+            placeholder="Ex.: Minha rua, bairro ou ponto de referência",
+            key="custom_orig",
+        )
+    with row_in2:
+        dest_text = st.text_input(
+            "🏁 Para onde você vai:",
+            placeholder="Ex.: Parque, trabalho, escola ou endereço",
+            key="custom_dest",
+        )
+    with row_in3:
+        st.markdown('<div style="height:1.72rem;"></div>', unsafe_allow_html=True)
+        calc_btn = st.button("🔍 Encontrar caminho", type="primary", use_container_width=True)
 
-act_gps, act_swap, act_preset = st.columns([1.25, 0.85, 1.5], gap="small")
-with act_gps:
-    components.html(_gps_locator_component_html(palette), height=76)
-with act_swap:
-    if st.button("⇅ Trocar partida e destino", use_container_width=True):
-        st.session_state["pending_orig"] = dest_text
-        st.session_state["pending_dest"] = origin_text
-        st.session_state["last_preset"] = "Personalizado"
-        st.session_state["gps_origin_coords"] = None
-        st.rerun()
-with act_preset:
-    preset_choice = st.selectbox(
-        "Trajetos prontos para testar",
-        options=preset_options,
-        index=preset_idx,
-        label_visibility="collapsed",
-    )
-    if preset_choice != "Personalizado" and st.session_state.get("last_preset") != preset_choice:
-        p_orig, p_dest = PRESET_TRIPS[preset_choice]
-        st.session_state["pending_orig"] = p_orig
-        st.session_state["pending_dest"] = p_dest
-        st.session_state["last_preset"] = preset_choice
-        st.session_state["gps_origin_coords"] = None
-        st.rerun()
+    act_gps, act_swap, act_preset = st.columns([1.15, 0.95, 1.45], gap="small")
+    with act_gps:
+        components.html(_gps_locator_component_html(palette), height=68)
+    with act_swap:
+        if st.button("⇄ Trocar partida e destino", use_container_width=True):
+            st.session_state["pending_orig"] = dest_text
+            st.session_state["pending_dest"] = origin_text
+            st.session_state["last_preset"] = "Personalizado"
+            st.session_state["gps_origin_coords"] = None
+            st.rerun()
+    with act_preset:
+        preset_choice = st.selectbox(
+            "Trajetos prontos para testar",
+            options=preset_options,
+            index=preset_idx,
+            label_visibility="collapsed",
+        )
+        if preset_choice != "Personalizado" and st.session_state.get("last_preset") != preset_choice:
+            p_orig, p_dest = PRESET_TRIPS[preset_choice]
+            st.session_state["pending_orig"] = p_orig
+            st.session_state["pending_dest"] = p_dest
+            st.session_state["last_preset"] = preset_choice
+            st.session_state["gps_origin_coords"] = None
+            st.rerun()
 
 # Motor inteligente de otimização atua nos bastidores sem expor termos técnicos
 qaoa_layers = 2
@@ -1819,40 +1852,10 @@ if state:
         else ""
     )
 
-    # 1. Faixa "Agora no seu trajeto" em cartões web elevados
-    _render_html(
-        f"""
-        <div class="qr-context-grid">
-          <div class="qr-ctx-card">
-            <div class="qr-ctx-icon">{weather.condition_icon}</div>
-            <div>
-              <div class="qr-ctx-kicker">Clima agora • {html.escape(season_info.name)}</div>
-              <div class="qr-ctx-main">{weather.temperature_c:.0f}°C • {html.escape(weather.condition_label)}</div>
-              <div class="qr-ctx-sub">{html.escape(rain_note)}</div>
-            </div>
-          </div>
-          <div class="qr-ctx-card">
-            <div class="qr-ctx-icon">🌤️</div>
-            <div>
-              <div class="qr-ctx-kicker">Sol e claridade</div>
-              <div class="qr-ctx-main">{html.escape(traffic.light_label)}</div>
-              <div class="qr-ctx-sub">{html.escape(traffic.light_note)}</div>
-            </div>
-          </div>
-          <div class="qr-ctx-card">
-            <div class="qr-ctx-icon">🌬️</div>
-            <div>
-              <div class="qr-ctx-kicker">Trânsito e ar agora</div>
-              <div class="qr-ctx-main">{html.escape(traffic.label)}</div>
-              <div class="qr-ctx-sub">{html.escape(traffic.reason)}</div>
-            </div>
-          </div>
-        </div>
-        <div class="qr-corr-banner">
-          <strong>Como isso ajudou na escolha:</strong> {html.escape(traffic.correlation_summary)}{festival_note_html}
-        </div>
-        """
-    )
+    if festival_note_html:
+        _render_html(
+            f'<div class="qr-corr-banner">{festival_note_html.removeprefix("<br/>")}</div>'
+        )
 
     # 2. Mapa protagonista + Cartão principal com anel circular de conforto
     col_map, col_card = st.columns([1.58, 1.0], gap="large")
@@ -1909,8 +1912,8 @@ if state:
               <div class="qr-hero-top">
                 <div>
                   <div class="qr-score-pill">{html.escape(route_badge)}</div>
-                  <p class="qr-hero-time">{html.escape(chosen.duration_text)} caminhando</p>
-                  <p class="qr-hero-dist">{html.escape(chosen.distance_text)} • {html.escape(chosen.candidate.name)}</p>
+                  <p class="qr-hero-time">{html.escape(chosen.duration_text)} • {html.escape(chosen.distance_text)}</p>
+                  <p class="qr-hero-dist">{html.escape(chosen.candidate.name)}</p>
                 </div>
                 {_comfort_ring_svg(chosen.comfort_score, palette)}
               </div>
@@ -1919,8 +1922,8 @@ if state:
                 {html.escape(why_text)}
               </div>
               {_meter_html("Som na rua", chosen.noise_label, noise_ratio, palette)}
-              {_meter_html("Movimento de pessoas e carros", chosen.traffic_label, chosen_seg.crowd_index, palette)}
-              {_meter_html("Luz do sol / claridade", chosen.glare_label, chosen_seg.glare_index, palette)}
+              {_meter_html("Movimento de pessoas", chosen.traffic_label, chosen_seg.crowd_index, palette)}
+              {_meter_html("Claridade e sol", chosen.glare_label, chosen_seg.glare_index, palette)}
               <div class="qr-pause-note">🌿 {html.escape(pause_text)}</div>
             </div>
             """
