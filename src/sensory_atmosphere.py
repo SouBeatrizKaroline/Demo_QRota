@@ -276,7 +276,7 @@ def build_cloud_mascot_state(
     """Conecta perfil, emoção/sobrecarga, clima, trânsito, estação e festividade na Nuvem Viva."""
     emo = EMOTIONAL_STATES.get(emotion_key, EMOTIONAL_STATES["calmo"])
     is_raining = weather.precipitation_mm >= 0.2 or weather.weather_code in (51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99)
-    strong_sun = weather.is_day and (weather.uv_index >= 6.0 or weather.feels_like_c >= 30.0)
+    strong_sun = weather.is_day and weather.uv_index >= 6.0
 
     # 1. Formato da nuvem responde ao estado emocional e ao perfil escolhido
     if emotion_key == "sobrecarga":
